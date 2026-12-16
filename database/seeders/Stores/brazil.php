@@ -113,7 +113,7 @@ return [
                 'currency' => 'BRL',
             ],
         ],
-        'notes' => 'The price is the price with the discount of the coupon that KaBuM attaches to the product, so the coupon is already in the price. The coupon code and its conditions are in the coupon and the coupon_description fields of the API answer. A coupon code can be set in the scraper service settings of the store, as "coupon=CODIGO".',
+        'notes' => 'KaBuM attaches a coupon to the product and the page shows the price without it. The coupon is found on the page itself, so the price that is monitored is the price of the product with the discount of the coupon applied, which is the price the buyer pays. The price without the coupon is in the product_price field, and the coupon, its discount and its conditions are in the coupon, coupon_discount_percentage, coupon_description, coupon_valid, coupon_valid_until and coupon_remaining fields. A coupon code can be set in the scraper service settings of the store, as "coupon=CODIGO", to check that the coupon of the product is the one you want.',
     ],
     [
         'name' => 'Netshoes',

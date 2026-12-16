@@ -4,6 +4,7 @@ namespace App\Services\Scrapers\Providers\Presets;
 
 use App\Services\Scrapers\Providers\StoreApiProvider;
 use Filament\Forms\Components\Component;
+use Filament\Forms\Components\TextInput;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -67,7 +68,11 @@ class KabumProvider extends StoreApiProvider
      */
     public function settingsFields(): array
     {
-        return [$this->couponField()];
+        return [
+            TextInput::make('coupon')
+                ->label(__('Default coupon'))
+                ->helperText(__('The coupon code to check against the coupon of the product. The coupon of the product is found on the page itself, so this is only needed to confirm that the product has the coupon you want.')),
+        ];
     }
 
     public function supportsUrl(string $url): bool
@@ -100,29 +105,48 @@ class KabumProvider extends StoreApiProvider
             return null;
         }
 
-        $price = (float) data_get($product, 'prices.priceWithDiscount');
+        $productPrice = (float) data_get($product, 'prices.priceWithDiscount');
         $listPrice = (float) data_get($product, 'prices.oldPrice');
 
-        if ($price <= 0) {
-            $price = (float) data_get($product, 'price');
+        if ($productPrice <= 0) {
+            $productPrice = (float) data_get($product, 'price');
         }
 
         // A page without a price has no product to follow.
-        if ($price <= 0) {
+        if ($productPrice <= 0) {
             return null;
         }
 
+        // The coupon of the product is on the page, in the stamp. The page
+        // shows the price without it, so the price the buyer pays is the price
+        // of the product with the discount of the coupon applied.
         $coupon = $this->coupon($product);
-        $wanted = $this->option('coupon');
+        $price = $this->priceWithCoupon($productPrice, $coupon);
 
-        if ($wanted !== null) {
-            $coupon = array_merge($coupon, $this->checkCoupon($wanted));
+        $wanted = $this->option('coupon');
+        $code = (string) ($coupon['code'] ?? '');
+
+        if ($wanted !== null && $code !== '' && strcasecmp($wanted, $code) !== 0) {
+            // The coupon of the store is not the coupon of the product. The
+            // price keeps the discount of the coupon of the product, which is
+            // the one KaBuM offers on it, and the coupon of the store is
+            // checked on its own.
+            $coupon = array_merge($coupon, $this->checkCoupon($code));
+            $configured = $this->checkCoupon($wanted);
+
+            $coupon['configured_valid'] = $configured['valid'];
+            $coupon['configured_conditions'] = $configured['conditions'];
+            $coupon['configured_valid_until'] = $configured['valid_until'];
+            $coupon['configured_remaining'] = $configured['remaining'];
+        } else {
+            $coupon = array_merge($coupon, $this->checkCoupon($wanted ?? $code));
         }
 
         return [
             'title' => data_get($product, 'title'),
             'description' => $this->productDescription($product),
             'price' => $price,
+            'product_price' => $productPrice,
             'list_price' => $listPrice > 0 ? $listPrice : null,
             'discount_percentage' => data_get($product, 'prices.discountPercentage'),
             'currency' => 'BRL',
@@ -130,21 +154,58 @@ class KabumProvider extends StoreApiProvider
             'image' => data_get($product, 'medias.0.images.p') ?? data_get($product, 'thumbnail'),
             'coupon' => $coupon['code'],
             'coupon_description' => $coupon['description'],
+            'coupon_discount_percentage' => $coupon['discount_percentage'],
+            'coupon_discount_amount' => $coupon['discount_amount'],
+            'coupon_discount_applied' => $coupon['discount_applied'],
             'coupon_found' => $coupon['found'],
             'coupon_valid' => $coupon['valid'],
             'coupon_conditions' => $coupon['conditions'],
             'coupon_valid_until' => $coupon['valid_until'],
             'coupon_remaining' => $coupon['remaining'],
+            'coupon_configured_valid' => $coupon['configured_valid'] ?? null,
+            'coupon_configured_conditions' => $coupon['configured_conditions'] ?? null,
+            'coupon_configured_valid_until' => $coupon['configured_valid_until'] ?? null,
+            'coupon_configured_remaining' => $coupon['configured_remaining'] ?? null,
             'installments' => data_get($product, 'installment.installment'),
             'product_id' => $productId,
         ];
     }
 
     /**
+     * The price of the product with the discount of the coupon applied.
+     *
+     * The stamp of the product says how much the coupon gives, as a percentage
+     * or as an amount, so the price the buyer pays is the price of the product
+     * with that discount.
+     *
+     * @param  array<string, mixed>  $coupon
+     */
+    protected function priceWithCoupon(float $price, array $coupon): float
+    {
+        $percentage = $coupon['discount_percentage'] ?? null;
+
+        if (is_numeric($percentage) && (float) $percentage > 0) {
+            return round($price * (1 - (float) $percentage / 100), 2);
+        }
+
+        $amount = $coupon['discount_amount'] ?? null;
+
+        if (is_numeric($amount) && (float) $amount > 0) {
+            return round(max(0.0, $price - (float) $amount), 2);
+        }
+
+        return $price;
+    }
+
+    /**
      * The coupon of the product and whether it is the coupon of the store.
      *
+     * KaBuM attaches the coupon to the product as a stamp, so the coupon is
+     * read from the page, without anyone telling the code. The stamp also says
+     * how much the coupon gives, as a percentage or as an amount.
+     *
      * @param  array<string, mixed>  $product
-     * @return array{code: ?string, description: ?string, found: bool}
+     * @return array{code: ?string, description: ?string, discount_percentage: ?float, discount_amount: ?float, discount_applied: bool, found: bool}
      */
     protected function coupon(array $product): array
     {
@@ -163,6 +224,8 @@ class KabumProvider extends StoreApiProvider
             }
         }
 
+        [$percentage, $amount] = $this->couponDiscount($description);
+
         $wanted = $this->option('coupon');
 
         $found = true;
@@ -174,12 +237,40 @@ class KabumProvider extends StoreApiProvider
         return [
             'code' => is_string($code) && $code !== '' ? $code : null,
             'description' => is_string($description) ? $description : null,
+            'discount_percentage' => $percentage,
+            'discount_amount' => $amount,
+            'discount_applied' => $percentage !== null || $amount !== null,
             'found' => $found,
             'valid' => null,
             'conditions' => null,
             'valid_until' => null,
             'remaining' => null,
         ];
+    }
+
+    /**
+     * The discount of the coupon, from the text of the stamp.
+     *
+     * The stamp says how much the coupon gives, as a percentage, like "ganhe
+     * 12% OFF neste item", or as an amount, like "ganhe R$ 50 OFF".
+     *
+     * @return array{0: ?float, 1: ?float} The percentage and the amount.
+     */
+    protected function couponDiscount(mixed $description): array
+    {
+        if (! is_string($description) || $description === '') {
+            return [null, null];
+        }
+
+        if (preg_match('/(\d{1,2}(?:[.,]\d+)?)\s*%\s*(?:de\s*)?(?:off|desconto)/i', $description, $matches) === 1) {
+            return [(float) str_replace(',', '.', $matches[1]), null];
+        }
+
+        if (preg_match('/R\$\s*(\d{1,3}(?:\.\d{3})*(?:,\d{2})?|\d+(?:,\d{2})?)/i', $description, $matches) === 1) {
+            return [null, (float) str_replace(['.', ','], ['', '.'], $matches[1])];
+        }
+
+        return [null, null];
     }
 
     /**
@@ -193,6 +284,10 @@ class KabumProvider extends StoreApiProvider
     protected function checkCoupon(string $code): array
     {
         $empty = ['valid' => null, 'conditions' => null, 'valid_until' => null, 'remaining' => null];
+
+        if (trim($code) === '') {
+            return $empty;
+        }
 
         try {
             $response = Http::acceptJson()
@@ -216,13 +311,36 @@ class KabumProvider extends StoreApiProvider
         }
 
         $remaining = data_get($data, 'registered_quantity');
+        $validUntil = data_get($data, 'validity.end');
 
         return [
-            'valid' => true,
+            'valid' => $this->couponIsLive($validUntil),
             'conditions' => data_get($data, 'regulation'),
-            'valid_until' => data_get($data, 'validity.end'),
+            'valid_until' => is_string($validUntil) ? $validUntil : null,
             'remaining' => is_numeric($remaining) ? (int) $remaining : null,
         ];
+    }
+
+    /**
+     * Whether the coupon is still live at the moment of the scrape.
+     *
+     * The coupon service keeps the coupons it knows about, so a coupon that
+     * has ended is still there. Only the end of its validity tells that it is
+     * over.
+     */
+    protected function couponIsLive(mixed $validUntil): bool
+    {
+        if (! is_string($validUntil) || $validUntil === '') {
+            return true;
+        }
+
+        $end = strtotime($validUntil);
+
+        if ($end === false) {
+            return true;
+        }
+
+        return $end >= time();
     }
 
     /**

@@ -136,17 +136,32 @@ of the account.
 
 ## KaBuM and the coupon
 
-KaBuM attaches a coupon to many products and applies it itself, so the price
-of the product page is already the price with the discount. The provider reads
-the price with the discount, the old price and the conditions of the coupon.
+KaBuM attaches a coupon to many products and shows it on the product page, next
+to the button that adds the coupon to the price. The page shows the price
+**without** the coupon, so the provider reads the coupon from the page, applies
+its discount and monitors the price the buyer pays.
 
-To check a coupon code, set it on the store with `coupon=CUPOM10` or on the
-provider instance. The provider then asks the coupon service of KaBuM for the
-validity, the conditions and the remaining uses of the coupon. A code that does
-not exist is reported as not valid.
+The coupon is found on the page itself, so nothing has to be configured:
+
+- The coupon code comes from the stamp of the page, like `CUPOM AMDNATALINO`.
+- The discount comes from the text of the stamp, like "ganhe 12% OFF neste item".
+  A coupon that gives an amount, like "R$ 50 OFF", is read as well.
+- The coupon is checked in the coupon service of KaBuM, which tells whether it
+  is still valid, until when, and how many uses are left.
+
+The price of the product without the coupon stays in the `product_price` field.
+The coupon, its discount and its conditions are in the `coupon`,
+`coupon_discount_percentage`, `coupon_description`, `coupon_valid`,
+`coupon_valid_until` and `coupon_remaining` fields.
 
 For example, product 938497 (AMD Ryzen 7 5700) has the coupon `AMDNATALINO`
-attached to it, which gives a price of 1099.99 BRL.
+attached to it, which gives 12% off, so the price that is monitored is 967.99
+BRL and the price without the coupon is 1099.99 BRL.
+
+To check that the coupon of a product is the one you want, set it on the store
+with `coupon=CUPOM10` or on the provider instance. The provider then checks
+that code in the coupon service on its own, and tells you whether it is valid.
+A code that does not exist is reported as not valid.
 
 ## Stores read from the page
 
