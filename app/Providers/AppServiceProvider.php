@@ -20,6 +20,10 @@ use App\Services\Helpers\SettingsHelper;
 use App\Services\Oidc\OidcClaims;
 use App\Services\Scrapers\GuardedWebScraperApi;
 use App\Services\Scrapers\Providers\Presets\CustomFetchApiProvider;
+use App\Services\Scrapers\Providers\Presets\KabumProvider;
+use App\Services\Scrapers\Providers\Presets\MercadoLivreProvider;
+use App\Services\Scrapers\Providers\Presets\ShopifyProvider;
+use App\Services\Scrapers\Providers\Presets\VtexProvider;
 use App\Services\Scrapers\Providers\Presets\CustomProxyProvider;
 use App\Services\Scrapers\Providers\Presets\FirecrawlProvider;
 use App\Services\Scrapers\Providers\Presets\ScavioProvider;
@@ -104,6 +108,10 @@ class AppServiceProvider extends ServiceProvider
             ScrapflyProvider::class,
             FirecrawlProvider::class,
             ScavioProvider::class,
+            MercadoLivreProvider::class,
+            VtexProvider::class,
+            KabumProvider::class,
+            ShopifyProvider::class,
         ] as $provider) {
             $registry->register($provider);
         }

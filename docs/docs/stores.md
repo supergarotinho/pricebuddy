@@ -76,6 +76,25 @@ so the command creates a second store and leaves the old one unchanged. Instead,
 copy the preset's strategy and scraper settings onto the existing store. Do not
 delete a store that has tracked URLs.
 
+## Brazilian stores
+
+The Brazil preset adds twelve Brazilian retailers, with prices in Brazilian
+reais (`BRL`) and the `pt_BR` locale. Mercado Livre, Netshoes, Magazine
+Luiza and Drogasil have many sellers for the same product, so their price
+comes from the product API of the store, compared by seller and by the CEP of
+the store.
+
+The preset uses four new scraper providers (`mercadolivre`, `vtex`,
+`kabum` and `shopify`), so add it with the setup command, which creates the
+providers and the stores:
+
+```bash
+docker compose exec app php artisan buddy:setup-stores brazil
+```
+
+See [Brazilian stores](/stores-brazil.html) for the CEP, the coupon and the
+details of every store.
+
 ## Store name
 
 As you would expect, this is just used for store identification in the UI.

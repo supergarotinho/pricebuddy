@@ -55,7 +55,7 @@ class InitDatabase extends Command
             // @pun-ignore-next-line analyse/laravel/no-env-outside-config
             $storeCountry = env('DEFAULT_STORES_COUNTRY', 'all');
             $this->components->task('Creating stores for country: '.$storeCountry, fn () => $this
-                ->callSilent(CreateStores::COMMAND, ['country' => $storeCountry])
+                ->callSilent(SetupStores::COMMAND, ['country' => $storeCountry])
             );
 
             // @pun-ignore-next-line analyse/laravel/no-env-outside-config

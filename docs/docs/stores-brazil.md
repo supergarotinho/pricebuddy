@@ -1,0 +1,176 @@
+# Brazilian stores
+
+The Brazil preset adds twelve Brazilian retailers to PriceBuddy, in Brazilian
+reais (`BRL`) and the `pt_BR` locale:
+
+| Store | Domains | Scraper service | Needs a CEP |
+|---|---|---|---|
+| Mercado Livre BR | mercadolivre.com.br | `mercadolivre` provider | Yes |
+| KaBuM | kabum.com.br | `kabum` provider | No |
+| Netshoes | netshoes.com.br | `vtex` provider | Yes |
+| Magazine Luiza | magazineluiza.com.br | `vtex` provider | Yes |
+| Pague Menos | paguemenos.com.br | `vtex` provider | Yes |
+| Drogasil | drogasil.com.br | `vtex` provider | Yes |
+| Livestore Online | livestoreonline.com.br | HTTP | No |
+| Undo Store | undostore.com | `shopify` provider | No |
+| Alligator Shop | alligatorshop.com.br | Browser (API) | No |
+| Smart Info Store | smartinfostore.com.br | Browser (API) | No |
+| Gigantec | gigantech.com.br | Browser (API) | No |
+| Pichau | pichau.com.br | Browser (API) | No |
+
+Three of the stores publish a product API, so their price comes from the API
+instead of the page. Four new scraper providers read those APIs:
+
+| Provider | Kind | What it reads |
+|---|---|---|
+| `mercadolivre` | Product data | The item, the offers of every seller of its catalog product and the shipping options of the CEP. |
+| `vtex` | Product data | The catalog of the store, the offers of every seller and the delivery options of the CEP. |
+| `kabum` | Product data | The price with the discount of the coupon of the product. |
+| `shopify` | Product data | The public JSON of the product. |
+
+The providers are free, need no key and are served by the store itself, so
+there is nothing to pay for and no third party in the way.
+
+## Requirements
+
+The four providers are in the `feat/brazilian-stores` branch of the
+`supergarotinho/pricebuddy` fork, so run the command on an image built from
+that branch, not on the upstream image.
+
+## Add the stores
+
+Run the setup command on the app container:
+
+```bash
+docker compose exec app php artisan buddy:setup-stores brazil
+```
+
+The command creates the provider instances the stores need and then the twelve
+stores. It prints one line per provider and per store.
+
+| Option | What it does |
+|---|---|
+| `--update` | Replace the configuration of the stores that already exist. It overwrites custom settings. |
+| `--cep=01310-100` | Set the CEP of every store that uses one. Without it the CEP of the preset is used. |
+| `--coupon=CUPOM10` | Set the coupon of the stores that use one. |
+
+For example, to set up the stores with a different CEP:
+
+```bash
+docker compose exec app php artisan buddy:setup-stores brazil --cep=90010-000
+```
+
+::: tip
+`buddy:create-stores` does not create the provider instances, so a store of a
+provider would have no provider to read it with. Use `buddy:setup-stores` for
+the Brazil preset.
+:::
+
+## Store options
+
+A store of a provider has its own options, under **Provider options** in the
+store form, one `key=value` per line:
+
+```text
+zip_code=01310-100
+```
+
+| Option | Used by | What it does |
+|---|---|---|
+| `zip_code` | `mercadolivre`, `vtex` | The CEP of the shipping cost and the delivery check. The price of Mercado Livre is the total price of the item for this CEP. |
+| `vtex_account` | `vtex` | The name of the VTEX account of the store, for example `drogariasp`. The catalog API of the account is used instead of the domain of the store, which is useful when the site answers a plain request with a bot protection page. |
+| `coupon` | `kabum` | The coupon code to check against the coupon of the product. |
+
+A key that the provider does not support is ignored, and PriceBuddy writes a
+warning to the log.
+
+The provider instance holds the defaults, so a CEP can be set once for every
+store of a retailer under **Settings > Scraping > Scraper providers**, and a
+store can override it with its own option.
+
+## Mercado Livre
+
+The same product is sold by many sellers, and the price and the delivery
+change with the CEP, so the provider:
+
+1. Reads the item of the URL from the API.
+2. Reads the other items of its catalog product, which are the offers of the
+   other sellers.
+3. Reads the shipping options of every offer for the CEP of the store. This is
+   the data behind the **formas de envio e prazos** button of the item page.
+4. Picks the offer with the lowest total price, price plus shipping.
+
+An item that has no stock for the CEP answers with an error in the shipping
+options endpoint, so it is not an offer for that CEP.
+
+The monitored price is the **total price**, price plus shipping, because that is
+what the buyer pays for the CEP of the store. The price of the item alone is
+kept in the `product_price` field.
+
+The item and the shipping options are public. The list of the offers of a
+catalog product needs a token, so a free Mercado Livre application can be set
+on the provider, under **Client ID** and **Client secret**:
+
+1. Create an application in the [Mercado Livre developer site](https://developers.mercadolivre.com.br/).
+2. Copy the client id and the client secret.
+3. Paste them into the `mercadolivre` provider under **Settings > Scraping >
+   Scraper providers** and save.
+
+Without them the provider still works, but it only uses the offer of the URL
+instead of comparing every seller.
+
+## VTEX stores (Netshoes, Magazine Luiza, Pague Menos, Drogasil)
+
+A VTEX store serves its catalog API on its own domain. The provider looks the
+product up by the id in the URL, by the sku at the end of the slug or by the
+slug itself, then compares the offers of every seller, so the cheapest seller
+wins. This is what a marketplace store needs.
+
+The delivery options of the CEP come from the checkout simulation endpoint of
+the store, so the store shows the delivery cost and the delivery time for the
+CEP of the store.
+
+Drogasil answers a plain request with a bot protection page, so its store has
+the `vtex_account=drogariasp` option and the price comes from the catalog API
+of the account.
+
+## KaBuM and the coupon
+
+KaBuM attaches a coupon to many products and applies it itself, so the price
+of the product page is already the price with the discount. The provider reads
+the price with the discount, the old price and the conditions of the coupon.
+
+To check a coupon code, set it on the store with `coupon=CUPOM10` or on the
+provider instance. The provider then asks the coupon service of KaBuM for the
+validity, the conditions and the remaining uses of the coupon. A code that does
+not exist is reported as not valid.
+
+For example, product 938497 (AMD Ryzen 7 5700) has the coupon `AMDNATALINO`
+attached to it, which gives a price of 1099.99 BRL.
+
+## Stores read from the page
+
+Livestore Online is read with the HTTP service, using the price and the stock
+label of the page.
+
+Alligator Shop, Smart Info Store, Gigantec and Pichau are behind a bot
+protection, so they use the browser based API service. Keep the `scraper`
+service running and use **Stores > [store] > Test** with a product URL before
+you add products.
+
+::: warning
+Pichau was in maintenance when the preset was made, so its scrapes fail until
+the site is back. Gigantec sits behind a Cloudflare check, so it needs the
+browser service and a clean browser profile.
+:::
+
+## Test the stores
+
+After the setup, test every store with its test URL, under **Stores > [store] >
+Test**. The test shows the title, the price, the image, the availability and
+the shipping that the provider read, so you can see the shipping cost and the
+delivery time of the CEP before you add a product.
+
+A store that fails with a 403 usually means the request came from a data
+centre IP. Several Brazilian retailers only answer residential connections, so
+run PriceBuddy on a residential connection or through a residential proxy.

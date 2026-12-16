@@ -25,6 +25,7 @@ export default defineUserConfig({
             '/',
             '/installation',
             '/stores',
+            '/stores-brazil',
             '/products',
             '/product-sources',
             '/tags',
