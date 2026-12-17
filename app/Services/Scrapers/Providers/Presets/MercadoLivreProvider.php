@@ -78,7 +78,7 @@ class MercadoLivreProvider extends StoreApiProvider
      */
     public function storeOptionKeys(): array
     {
-        return ['zip_code'];
+        return array_merge(parent::storeOptionKeys(), ['zip_code']);
     }
 
     /**
@@ -501,6 +501,7 @@ class MercadoLivreProvider extends StoreApiProvider
         try {
             $response = Http::asForm()
                 ->acceptJson()
+                ->withOptions($this->requestOptions())
                 ->timeout(20)
                 ->post(self::API.'/oauth/token', [
                     'grant_type' => 'client_credentials',
@@ -533,6 +534,7 @@ class MercadoLivreProvider extends StoreApiProvider
     {
         $request = Http::acceptJson()
             ->withHeaders(['User-Agent' => 'PriceBuddy/1.0'])
+            ->withOptions($this->requestOptions())
             ->timeout(20);
 
         $token = $this->token();

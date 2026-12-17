@@ -30,6 +30,7 @@ class SetupStores extends Command
         .' {country : The country to set up, for example "brazil"}'
         .' {--update : Update the stores that already exist}'
         .' {--cep= : The CEP of the shipping cost, for example 01310-100}'
+        .' {--city= : The city the shipping is calculated for, for example Salvador}'
         .' {--coupon= : The coupon of the stores that use one}';
 
     /**
@@ -150,6 +151,10 @@ class SetupStores extends Command
             $settings['zip_code'] = $this->option('cep');
         }
 
+        if ($this->option('city') !== null) {
+            $settings['city'] = $this->option('city');
+        }
+
         if ($this->option('coupon') !== null) {
             $settings['coupon'] = $this->option('coupon');
         }
@@ -187,6 +192,7 @@ class SetupStores extends Command
     {
         $options = (string) data_get($storeData, 'settings.scraper_service_settings', '');
         $options = $this->applyOption($options, 'zip_code', $this->option('cep'));
+        $options = $this->applyOption($options, 'city', $this->option('city'));
         $options = $this->applyOption($options, 'coupon', $this->option('coupon'));
 
         data_set($storeData, 'settings.scraper_service_settings', $options);

@@ -337,4 +337,41 @@ class VtexProviderTest extends TestCase
 
         $this->assertNull($this->provider()->fetchProduct('https://www.paguemenos.com.br/power-calcio/p/40979'));
     }
+
+    public function test_looks_the_product_up_by_the_sku_of_the_query_string(): void
+    {
+        Http::fake(function (Request $request) {
+            if (str_contains($request->url(), 'skuId:54909')) {
+                return Http::response([$this->product()]);
+            }
+
+            return Http::response([]);
+        });
+
+        $product = $this->provider()->fetchProduct('https://www.paguemenos.com.br/sabonete-em-barra/p?skuId=54909');
+
+        $this->assertNotNull($product);
+        $this->assertSame(45.99, $product['price']);
+    }
+
+    public function test_the_sku_of_the_query_string_wins_over_the_slug(): void
+    {
+        Http::fake(function (Request $request) {
+            // The search by text would answer with another product.
+            if (str_contains($request->url(), 'ft=')) {
+                return Http::response([]);
+            }
+
+            if (str_contains($request->url(), 'skuId:54909')) {
+                return Http::response([$this->product()]);
+            }
+
+            return Http::response([]);
+        });
+
+        $product = $this->provider()->fetchProduct('https://www.paguemenos.com.br/sabonete-em-barra/p?skuId=54909');
+
+        $this->assertNotNull($product);
+        $this->assertSame('40979', $product['product_id']);
+    }
 }

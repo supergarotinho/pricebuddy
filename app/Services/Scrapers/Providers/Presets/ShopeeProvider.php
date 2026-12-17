@@ -57,7 +57,7 @@ class ShopeeProvider extends StoreApiProvider
      */
     public function storeOptionKeys(): array
     {
-        return ['zip_code'];
+        return array_merge(parent::storeOptionKeys(), ['zip_code']);
     }
 
     public function supportsUrl(string $url): bool
@@ -352,6 +352,7 @@ class ShopeeProvider extends StoreApiProvider
                     'Referer' => self::API.'/',
                     'Accept-Language' => 'pt-BR,pt;q=0.9',
                 ])
+                ->withOptions($this->requestOptions())
                 ->timeout(25)
                 ->get(self::API.$path);
         } catch (\Throwable $e) {

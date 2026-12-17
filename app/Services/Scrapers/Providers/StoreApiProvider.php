@@ -155,6 +155,18 @@ abstract class StoreApiProvider extends AbstractScraperProvider
     }
 
     /**
+     * The store options this provider reads: the HTTP proxy the requests go
+     * through. Every provider of a store API reads it, because a store that
+     * blocks a data centre connection needs a residential proxy.
+     *
+     * @return array<int, string>
+     */
+    public function storeOptionKeys(): array
+    {
+        return ['proxy_url'];
+    }
+
+    /**
      * The defaults of the store options, so a CEP or a coupon can be set once
      * for every store of the retailer.
      *
@@ -162,7 +174,47 @@ abstract class StoreApiProvider extends AbstractScraperProvider
      */
     public function settingsFields(): array
     {
-        return [];
+        return [
+            $this->proxyUrlField(),
+        ];
+    }
+
+    /**
+     * The default HTTP proxy of the stores of the retailer.
+     */
+    protected function proxyUrlField(): Component
+    {
+        return TextInput::make('proxy_url')
+            ->label(__('Default HTTP proxy'))
+            ->placeholder('http://host:port')
+            ->helperText(__('The HTTP proxy the requests of the provider go through, for example a residential proxy service. A store can set its own proxy in the store options.'));
+    }
+
+    /**
+     * The HTTP proxy the requests of the provider go through, or null when the
+     * provider talks to the store directly.
+     */
+    protected function proxyUrl(): ?string
+    {
+        $url = trim((string) $this->option('proxy_url'));
+
+        if ($url === '' || preg_match('~^https?://[^\s/]+$~i', $url) !== 1) {
+            return null;
+        }
+
+        return $url;
+    }
+
+    /**
+     * The options of the HTTP client: the proxy of the store, when it has one.
+     *
+     * @return array<string, mixed>
+     */
+    protected function requestOptions(): array
+    {
+        $proxy = $this->proxyUrl();
+
+        return $proxy === null ? [] : ['proxy' => $proxy];
     }
 
     /**

@@ -610,8 +610,8 @@ return [
                 'type' => 'schema_org',
             ],
             'price' => [
-                'value' => 'span.woocommerce-Price-amount.amount',
-                'type' => 'selector',
+                'value' => null,
+                'type' => 'schema_org',
             ],
             'image' => [
                 'value' => 'meta[property=og:image]|content',
@@ -819,7 +819,7 @@ return [
         ],
         'settings' => [
             'scraper_service' => 'aliexpress',
-            'scraper_service_settings' => '',
+            'scraper_service_settings' => "zip_code=40040-090\ncity=Salvador",
             'test_url' => 'https://pt.aliexpress.com/item/1005008187017898.html',
             'locale_settings' => [
                 'locale' => 'pt_BR',

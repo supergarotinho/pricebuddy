@@ -66,7 +66,7 @@ class AliExpressProvider extends StoreApiProvider
      */
     public function storeOptionKeys(): array
     {
-        return ['zip_code'];
+        return array_merge(parent::storeOptionKeys(), ['zip_code', 'city']);
     }
 
     public function supportsUrl(string $url): bool
@@ -111,7 +111,7 @@ class AliExpressProvider extends StoreApiProvider
         return [
             'title' => $this->title($data),
             'description' => $this->productDescription($data),
-            'price' => round($price + $tax, 2),
+            'price' => round($price + $tax + $shipping['cost'], 2),
             'product_price' => $price,
             'currency' => 'BRL',
             'availability' => $this->available($data) ? 'in_stock' : 'out_of_stock',
@@ -369,6 +369,87 @@ class AliExpressProvider extends StoreApiProvider
     }
 
     /**
+     * The destination of the page: Brazil, in reais, for the city of the store.
+     *
+     * The site reads the destination from a cookie, so without it the page
+     * answers with the price in the currency of the country of the connection.
+     *
+     * @return array<string, string>
+     */
+    protected function destination(): array
+    {
+        $destination = [
+            'site' => 'glo',
+            'c_tp' => 'BRL',
+            'region' => $this->region(),
+            'b_locale' => 'pt_BR',
+            'continent' => 'SA',
+            'country' => 'br',
+        ];
+
+        $city = $this->option('city');
+
+        if ($city !== null && $city !== '') {
+            $destination['city'] = $city;
+        }
+
+        return $destination;
+    }
+
+    /**
+     * The cookie with the destination of the buyer.
+     */
+    protected function destinationCookie(): string
+    {
+        return 'aep_usuc_f='.rawurlencode((string) json_encode($this->destination()));
+    }
+
+    /**
+     * The state of the CEP of the store.
+     *
+     * The CEP of Brazil starts with the state, so the first digits of the CEP
+     * say which state it is.
+     */
+    protected function region(): string
+    {
+        $zipCode = $this->zipCode();
+
+        if ($zipCode === null) {
+            return '';
+        }
+
+        $prefix = (int) substr($zipCode, 0, 2);
+
+        return match (true) {
+            $prefix >= 1 && $prefix <= 19 => 'SP',
+            $prefix >= 20 && $prefix <= 28 => 'RJ',
+            $prefix === 29 => 'ES',
+            $prefix >= 30 && $prefix <= 39 => 'MG',
+            $prefix >= 40 && $prefix <= 48 => 'BA',
+            $prefix >= 49 && $prefix <= 52 => 'SE',
+            $prefix >= 53 && $prefix <= 56 => 'PE',
+            $prefix === 57 => 'AL',
+            $prefix === 58 => 'PB',
+            $prefix === 59 => 'RN',
+            $prefix >= 60 && $prefix <= 63 => 'CE',
+            $prefix === 64 => 'PI',
+            $prefix === 65 => 'MA',
+            $prefix >= 66 && $prefix <= 68 => 'PA',
+            $prefix === 69 => 'AM',
+            $prefix === 70 => 'DF',
+            $prefix === 71 => 'TO',
+            $prefix >= 72 && $prefix <= 75 => 'GO',
+            $prefix >= 76 && $prefix <= 77 => 'RO',
+            $prefix === 78 => 'MT',
+            $prefix === 79 => 'MS',
+            $prefix >= 80 && $prefix <= 87 => 'PR',
+            $prefix >= 88 && $prefix <= 89 => 'SC',
+            $prefix >= 90 => 'RS',
+            default => '',
+        };
+    }
+
+    /**
      * The CEP of the store, only the digits.
      */
     protected function zipCode(): ?string
@@ -393,7 +474,9 @@ class AliExpressProvider extends StoreApiProvider
             $response = Http::withHeaders([
                 'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
                 'Accept-Language' => 'pt-BR,pt;q=0.9',
+                'Cookie' => $this->destinationCookie(),
             ])
+                ->withOptions($this->requestOptions())
                 ->timeout(30)
                 ->get($url);
         } catch (\Throwable $e) {

@@ -62,7 +62,7 @@ class VtexProvider extends StoreApiProvider
      */
     public function storeOptionKeys(): array
     {
-        return ['zip_code', 'vtex_account'];
+        return array_merge(parent::storeOptionKeys(), ['zip_code', 'vtex_account']);
     }
 
     /**
@@ -74,6 +74,7 @@ class VtexProvider extends StoreApiProvider
     public function settingsFields(): array
     {
         return [
+            ...parent::settingsFields(),
             $this->zipCodeField(),
             TextInput::make('vtex_account')
                 ->label(__('Default VTEX account'))
@@ -395,8 +396,8 @@ class VtexProvider extends StoreApiProvider
     protected function find(string $host, array $keys): ?array
     {
         foreach ($keys as $key) {
-            foreach (['productId', 'skuId', 'productReference'] as $field) {
-                $result = $this->get($host, '/api/catalog_system/pub/products/search?fq='.$field.':'.rawurlencode($key));
+            foreach ($key['fields'] as $field) {
+                $result = $this->get($host, '/api/catalog_system/pub/products/search?fq='.$field.':'.rawurlencode($key['value']));
 
                 if (is_array($result) && $result !== []) {
                     return $result;
@@ -405,6 +406,17 @@ class VtexProvider extends StoreApiProvider
         }
 
         return null;
+    }
+
+    /**
+     * A lookup key, with the fields of the catalog API it is looked up in.
+     *
+     * @param  array<int, string>  $fields
+     * @return array{value: string, fields: array<int, string>}
+     */
+    protected function lookupKey(string $value, array $fields): array
+    {
+        return ['value' => $value, 'fields' => $fields];
     }
 
     /**
@@ -557,7 +569,7 @@ class VtexProvider extends StoreApiProvider
         }
 
         $segments = array_values(array_filter(explode('/', $path), fn ($segment) => $segment !== ''));
-        $keys = [];
+        $keys = $this->queryKeys($url);
 
         foreach ($segments as $index => $segment) {
             $segment = $this->stripExtension($segment);
@@ -568,7 +580,7 @@ class VtexProvider extends StoreApiProvider
 
             // The token after the /p/ of the modern product URL.
             if ($index > 0 && $segments[$index - 1] === 'p') {
-                $keys[] = $segment;
+                $keys[] = $this->lookupKey($segment, ['productId', 'skuId', 'productReference']);
 
                 // The sku is the last part of the slug, like 2FU-8377-114.
                 $parts = explode('-', $segment);
@@ -577,22 +589,78 @@ class VtexProvider extends StoreApiProvider
                 if ($count >= 3
                     && preg_match('/^\d+$/', $parts[$count - 1]) === 1
                     && preg_match('/^\d+$/', $parts[$count - 2]) === 1) {
-                    $keys[] = implode('-', array_slice($parts, -3));
+                    $keys[] = $this->lookupKey(implode('-', array_slice($parts, -3)), ['skuId']);
                 }
             }
 
+            // A path that is only a number is the id of the product.
             if (preg_match('/^\d{3,}$/', $segment) === 1) {
-                $keys[] = $segment;
+                $keys[] = $this->lookupKey($segment, ['productId', 'skuId', 'productReference']);
             }
 
             // A URL that ends with the id of the product, like
-            // /shampoo-seda-colageno-300ml-1359819.html.
+            // /shampoo-seda-colageno-300ml-1359819.html. The number is a part
+            // of the sku of the product, so it is only looked up as a sku: as a
+            // product id it would answer with another product of the store.
             if (preg_match('/-(\d{3,})$/', $segment, $matches) === 1) {
-                $keys[] = $matches[1];
+                $keys[] = $this->lookupKey($matches[1], ['skuId']);
             }
         }
 
-        return array_values(array_unique(array_filter($keys)));
+        return $keys;
+    }
+
+    /**
+     * The id of the product in the query string of the URL.
+     *
+     * A VTEX product URL can carry the id of the product in the query string,
+     * like "/sabonete/p?skuId=54909". The id is exact, so the product is found
+     * without a text search that can land on another product with a similar
+     * name.
+     *
+     * @return array<int, string>
+     */
+    protected function queryKeys(string $url): array
+    {
+        $query = parse_url($url, PHP_URL_QUERY);
+
+        if (! is_string($query) || $query === '') {
+            return [];
+        }
+
+        parse_str($query, $params);
+
+        $keys = [];
+
+        // The name of the parameter says what the value is, so it is looked up
+        // in the field of the catalog API that holds it.
+        $fields = [
+            'skuId' => ['skuId'],
+            'skuid' => ['skuId'],
+            'sku' => ['skuId'],
+            'productId' => ['productId'],
+            'productid' => ['productId'],
+            'pid' => ['productId', 'skuId'],
+            'productReference' => ['productReference'],
+        ];
+
+        foreach ($fields as $name => $field) {
+            $value = $params[$name] ?? null;
+
+            if (! is_string($value) && ! is_int($value)) {
+                continue;
+            }
+
+            $value = trim((string) $value);
+
+            if ($value === '' || ! preg_match('/^[A-Za-z0-9._-]+$/', $value)) {
+                continue;
+            }
+
+            $keys[] = $this->lookupKey($value, $field);
+        }
+
+        return $keys;
     }
 
     /**
@@ -677,6 +745,7 @@ class VtexProvider extends StoreApiProvider
         try {
             $response = Http::acceptJson()
                 ->withHeaders(['User-Agent' => 'PriceBuddy/1.0'])
+                ->withOptions($this->requestOptions())
                 ->timeout(20)
                 ->get('https://'.$host.$path);
         } catch (\Throwable $e) {
@@ -707,6 +776,7 @@ class VtexProvider extends StoreApiProvider
         try {
             $response = Http::acceptJson()
                 ->withHeaders(['User-Agent' => 'PriceBuddy/1.0'])
+                ->withOptions($this->requestOptions())
                 ->timeout(25)
                 ->post('https://'.$host.$path, $body);
         } catch (\Throwable $e) {

@@ -58,7 +58,7 @@ class KabumProvider extends StoreApiProvider
      */
     public function storeOptionKeys(): array
     {
-        return ['coupon'];
+        return array_merge(parent::storeOptionKeys(), ['coupon']);
     }
 
     /**
@@ -69,6 +69,7 @@ class KabumProvider extends StoreApiProvider
     public function settingsFields(): array
     {
         return [
+            ...parent::settingsFields(),
             TextInput::make('coupon')
                 ->label(__('Default coupon'))
                 ->helperText(__('The coupon code to check against the coupon of the product. The coupon of the product is found on the page itself, so this is only needed to confirm that the product has the coupon you want.')),
@@ -292,6 +293,7 @@ class KabumProvider extends StoreApiProvider
         try {
             $response = Http::acceptJson()
                 ->withHeaders(['User-Agent' => 'PriceBuddy/1.0'])
+                ->withOptions($this->requestOptions())
                 ->timeout(20)
                 ->get(self::COUPONS.'/'.rawurlencode($code).'.json');
         } catch (\Throwable $e) {
@@ -405,6 +407,7 @@ class KabumProvider extends StoreApiProvider
                 'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
                 'Accept-Language' => 'pt-BR,pt;q=0.9',
             ])
+                ->withOptions($this->requestOptions())
                 ->timeout(25)
                 ->get($url);
         } catch (\Throwable $e) {

@@ -60,16 +60,17 @@ class AliExpressProviderTest extends TestCase
         $this->assertFalse($provider->supportsUrl('https://pt.aliexpress.com/wholesale'));
     }
 
-    public function test_the_tax_of_the_import_is_added_to_the_price(): void
+    public function test_the_tax_of_the_import_and_the_shipping_are_added_to_the_price(): void
     {
         $this->fake($this->page());
 
         $product = $this->provider()->fetchProduct(self::URL);
 
         $this->assertNotNull($product);
-        $this->assertSame(53.45, $product['price']);
+        $this->assertSame(65.45, $product['price']);
         $this->assertSame(42.73, $product['product_price']);
         $this->assertSame(10.72, $product['tax']);
+        $this->assertSame(12.0, $product['shipping']['cost']);
         $this->assertTrue($product['tax_applied']);
         $this->assertSame('Fone de Ouvido Bluetooth Sem Fio', $product['title']);
         $this->assertSame('in_stock', $product['availability']);
@@ -88,26 +89,44 @@ class AliExpressProviderTest extends TestCase
 
     public function test_a_product_from_brazil_pays_no_tax(): void
     {
-        $this->fake($this->page(['taxAmount' => '0', 'formatedPrice' => '139.60']));
+        $this->fake($this->page(['taxAmount' => '0', 'formatedPrice' => '139.60', 'shippingCost' => '47.70']));
 
         $product = $this->provider()->fetchProduct(self::URL);
 
         $this->assertNotNull($product);
         $this->assertSame(139.60, $product['product_price']);
-        $this->assertSame(139.60, $product['price']);
+        $this->assertSame(187.30, $product['price']);
         $this->assertSame(0.0, $product['tax']);
         $this->assertFalse($product['tax_applied']);
     }
 
-    public function test_the_shipping_is_not_added_to_the_price(): void
+    public function test_the_page_is_asked_for_brazil_in_reais(): void
     {
-        $this->fake($this->page());
+        Http::fake(function (Request $request) {
+            $cookie = $request->header('Cookie')[0] ?? '';
+            $this->assertStringContainsString('aep_usuc_f=', $cookie);
+            $this->assertStringContainsString('c_tp%22%3A%22BRL', $cookie);
+            $this->assertStringContainsString('country%22%3A%22br', $cookie);
 
-        $product = $this->provider()->fetchProduct(self::URL);
+            return Http::response($this->page());
+        });
 
-        $this->assertNotNull($product);
-        $this->assertSame(12.0, $product['shipping']['cost']);
-        $this->assertSame(53.45, $product['price']);
+        $this->assertNotNull($this->provider()->fetchProduct(self::URL));
+    }
+
+    public function test_the_state_of_the_cep_is_the_destination(): void
+    {
+        $provider = new AliExpressProvider;
+        $provider->withOptions(['zip_code' => '40040-090', 'city' => 'Salvador']);
+
+        $method = new \ReflectionMethod($provider, 'destination');
+        $method->setAccessible(true);
+
+        $destination = $method->invoke($provider);
+
+        $this->assertSame('BA', $destination['region']);
+        $this->assertSame('Salvador', $destination['city']);
+        $this->assertSame('BRL', $destination['c_tp']);
     }
 
     public function test_a_page_without_the_data_of_the_product_is_not_read(): void

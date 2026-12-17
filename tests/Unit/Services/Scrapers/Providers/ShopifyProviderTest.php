@@ -113,4 +113,55 @@ class ShopifyProviderTest extends TestCase
 
         $this->assertNull((new ShopifyProvider)->fetchProduct('https://undostore.com/products/the-surfer-people-on-t'));
     }
+
+    /**
+     * The page of the product, with the data of the Schema.org block.
+     */
+    private function page(): string
+    {
+        $json = json_encode([
+            '@context' => 'https://schema.org',
+            '@type' => 'Product',
+            'name' => 'Nuven 2.1 Vanilla Rainbow',
+            'description' => 'Placa de video',
+            'sku' => 'NU-21',
+            'image' => ['https://undostore.com/cdn/shop/files/nuven.jpg'],
+            'offers' => [
+                '@type' => 'Offer',
+                'priceCurrency' => 'BRL',
+                'price' => '649.99',
+                'availability' => 'https://schema.org/InStock',
+            ],
+        ]);
+
+        return '<html><head><script type="application/ld+json">'.$json.'</script></head><body></body></html>';
+    }
+
+    public function test_it_reads_the_page_when_the_json_of_the_store_is_rate_limited(): void
+    {
+        Http::fake(function (Request $request) {
+            if (str_ends_with($request->url(), '.js')) {
+                return Http::response(['errors' => ['message' => 'TOO_MANY_REQUESTS']], 429);
+            }
+
+            return Http::response($this->page());
+        });
+
+        $product = (new ShopifyProvider)->fetchProduct('https://undostore.com/products/nuven-2-1-vanilla-rainbow');
+
+        $this->assertNotNull($product);
+        $this->assertSame(649.99, $product['price']);
+        $this->assertSame('Nuven 2.1 Vanilla Rainbow', $product['title']);
+        $this->assertSame('in_stock', $product['availability']);
+        $this->assertSame('https://undostore.com/cdn/shop/files/nuven.jpg', $product['image']);
+    }
+
+    public function test_it_has_no_product_when_the_page_has_no_data(): void
+    {
+        Http::fake([
+            '*' => Http::response('<html><body></body></html>'),
+        ]);
+
+        $this->assertNull((new ShopifyProvider)->fetchProduct('https://undostore.com/products/nuven-2-1-vanilla-rainbow'));
+    }
 }

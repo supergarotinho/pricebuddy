@@ -60,6 +60,7 @@ eighteen stores. It prints one line per provider and per store.
 |---|---|
 | `--update` | Replace the configuration of the stores that already exist. It overwrites custom settings. |
 | `--cep=01310-100` | Set the CEP of every store that uses one. Without it the CEP of the preset is used. |
+| `--city=Salvador` | Set the city the shipping is calculated for. Only AliExpress uses it. |
 | `--coupon=CUPOM10` | Set the coupon of the stores that use one. |
 
 For example, to set up the stores with a different CEP:
@@ -85,8 +86,10 @@ zip_code=01310-100
 
 | Option | Used by | What it does |
 |---|---|---|
-| `zip_code` | `mercadolivre`, `vtex`, `shopee` | The CEP of the shipping cost and the delivery check. The price of Mercado Livre and of Shopee is the total price of the item for this CEP. |
+| `zip_code` | `mercadolivre`, `vtex`, `shopee`, `aliexpress` | The CEP of the shipping cost and the delivery check. The price of Mercado Livre and of Shopee is the total price of the item for this CEP. |
+| `proxy_url` | every provider of a store API | The HTTP proxy the requests of the provider go through, for example a residential proxy service. It is needed for the stores that block a data centre connection. |
 | `vtex_account` | `vtex` | The name of the VTEX account of the store, for example `drogariasp`. The catalog API of the account is used instead of the domain of the store, which is useful when the site answers a plain request with a bot protection page. |
+| `city` | `aliexpress` | The city the shipping is calculated for, for example `Salvador`. The CEP alone does not say which city it is. |
 | `coupon` | `kabum` | The coupon code to check against the coupon of the product. |
 
 A key that the provider does not support is ignored, and PriceBuddy writes a
@@ -244,6 +247,30 @@ the site is back. Gigantec sits behind a Cloudflare check, so it needs the
 browser service and a clean browser profile. Cia PC, Glacon and Aeroluz answer
 a request that comes from a data centre IP with a block page, so they need a
 residential connection as well.
+:::
+
+## A proxy for the stores that block a data centre connection
+
+Several retailers answer a request that comes from a data centre IP with a
+block page, so their price cannot be read. The providers that talk to the API
+of a store read the page through a proxy when the store has one:
+
+```text
+proxy_url=http://host:port
+```
+
+Set it on the store, under **Provider options**, or once for every store of a
+retailer under **Settings > Scraping > Scraper providers > [provider] > Default
+HTTP proxy**. A proxy with a user and a password is written in the URL, like
+`http://user:pass@host:port`.
+
+The stores that are read from the page instead of an API use the
+`custom_proxy` provider as their scraper service, which reads the page
+through a proxy that an admin configures in the settings.
+
+::: warning
+The stores that need a browser, such as Aeroluz, cannot use a proxy: the
+browser runs in the scraper container.
 :::
 
 ## Test the stores
