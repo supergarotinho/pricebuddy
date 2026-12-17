@@ -625,8 +625,8 @@ return [
                 'value' => '.stock',
                 'type' => 'selector',
                 'match' => [
-                    'in_stock' => ['type' => 'regex', 'value' => '(?i)em estoque|in stock|ultimas unidades|ultimas unidades'],
-                    'out_of_stock' => ['type' => 'regex', 'value' => '(?i)indisponivel|out of stock|esgotado'],
+                    'in_stock' => ['type' => 'regex', 'value' => '(?i)em estoque|in stock|[úu]ltimas unidades'],
+                    'out_of_stock' => ['type' => 'regex', 'value' => '(?i)indispon[ií]vel|out of stock|esgotado'],
                     'default' => 'out_of_stock',
                 ],
             ],
@@ -671,8 +671,8 @@ return [
                 'value' => '.stock',
                 'type' => 'selector',
                 'match' => [
-                    'in_stock' => ['type' => 'regex', 'value' => '(?i)em estoque|in stock|ultimas unidades'],
-                    'out_of_stock' => ['type' => 'regex', 'value' => '(?i)indisponivel|out of stock|esgotado'],
+                    'in_stock' => ['type' => 'regex', 'value' => '(?i)em estoque|in stock|[úu]ltimas unidades'],
+                    'out_of_stock' => ['type' => 'regex', 'value' => '(?i)indispon[ií]vel|out of stock|esgotado'],
                     'default' => 'out_of_stock',
                 ],
             ],

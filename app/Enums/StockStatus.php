@@ -159,7 +159,14 @@ enum StockStatus: string implements HasColor, HasIcon, HasLabel
         if ($type === 'regex') {
             $pattern = '~'.str_replace('~', '\~', $value).'~i';
 
-            return (bool) @preg_match($pattern, $scrapedValue);
+            // The u flag folds the case of the accented letters too, so a rule
+            // that says "ultimas unidades" also reads "Últimas unidades".
+            if (@preg_match($pattern.'u', $scrapedValue) === 1) {
+                return true;
+            }
+
+            // A page that is not valid UTF-8 cannot be read with the u flag.
+            return @preg_match($pattern, $scrapedValue) === 1;
         }
 
         return trim($scrapedValue) === trim($value);

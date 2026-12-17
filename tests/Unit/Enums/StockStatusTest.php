@@ -175,6 +175,30 @@ class StockStatusTest extends TestCase
         $this->assertSame(StockStatus::InStock, StockStatus::matchFromScrapedValue('In Stock', $config));
     }
 
+    public function test_match_from_scraped_value_regex_folds_the_case_of_the_accented_letters()
+    {
+        $config = [
+            'in_stock' => ['type' => 'regex', 'value' => '(?i)em estoque|[úu]ltimas unidades'],
+            'out_of_stock' => ['type' => 'regex', 'value' => '(?i)indispon[ií]vel'],
+        ];
+
+        $this->assertSame(StockStatus::InStock, StockStatus::matchFromScrapedValue('Últimas unidades', $config));
+        $this->assertSame(StockStatus::InStock, StockStatus::matchFromScrapedValue('últimas unidades', $config));
+        $this->assertSame(StockStatus::OutOfStock, StockStatus::matchFromScrapedValue('Produto indisponível', $config));
+        $this->assertSame(StockStatus::OutOfStock, StockStatus::matchFromScrapedValue('Produto Indisponível', $config));
+        $this->assertSame(StockStatus::OutOfStock, StockStatus::matchFromScrapedValue('Produto indisponivel', $config));
+    }
+
+    public function test_match_from_scraped_value_regex_reads_a_page_that_is_not_utf8()
+    {
+        $config = [
+            'out_of_stock' => ['type' => 'regex', 'value' => 'Sold out'],
+        ];
+
+        // A broken page still matches a rule that is written in ASCII.
+        $this->assertSame(StockStatus::OutOfStock, StockStatus::matchFromScrapedValue("Sold out \xB1", $config));
+    }
+
     public function test_match_from_scraped_value_regex_first_match_wins()
     {
         $config = [
