@@ -275,11 +275,11 @@ return [
                 'type' => 'selector',
             ],
             'price' => [
-                'value' => '#price_display',
+                'value' => '.js-payment-discount-price-product',
                 'type' => 'selector',
             ],
             'image' => [
-                'value' => '.js-product-item-image|src',
+                'value' => 'meta[property=og:image]|content',
                 'type' => 'selector',
             ],
             'description' => [
@@ -287,12 +287,8 @@ return [
                 'type' => 'selector',
             ],
             'availability' => [
-                'value' => '.js-stock-label',
-                'type' => 'selector',
-                'match' => [
-                    'in_stock' => ['type' => 'regex', 'value' => 'estoque|dispon'],
-                    'default' => 'out_of_stock',
-                ],
+                'value' => null,
+                'type' => 'schema_org',
             ],
         ],
         'settings' => [
@@ -304,7 +300,7 @@ return [
                 'currency' => 'BRL',
             ],
         ],
-        'notes' => 'A store of Nuvemshop: the page is read with the HTTP scraper. The price is the price of the page and the stock is the "Estoque" tag of the page.',
+        'notes' => 'A store of Nuvemshop: the page is read with the HTTP scraper. The price is the price with the discount of Pix, which the store shows on the product page, and not the price of the card. The stock comes from the Schema.org data of the page.',
     ],
     [
         'name' => 'Undo Store',
@@ -424,13 +420,14 @@ return [
         'settings' => [
             'scraper_service' => 'api',
             'scraper_service_settings' => "wait-until=domcontentloaded\nsleep=3000",
+            'missing_price_out_of_stock' => true,
             'test_url' => 'https://www.alligatorshop.com.br/produtos',
             'locale_settings' => [
                 'locale' => 'pt_BR',
                 'currency' => 'BRL',
             ],
         ],
-        'notes' => 'A store of Dooca: the page is behind a bot protection, so the browser scraper reads it. The price is the product data of the page.',
+        'notes' => 'A store of Dooca: the price comes from the Schema.org data of the page, which is the price with Pix or boleto, and not the price of the card. A product that is not available has no price, and a missing price means out of stock, so the URL of a product that is unavailable can still be added.',
     ],
     [
         'name' => 'Smart Info Store',
@@ -460,13 +457,14 @@ return [
         'settings' => [
             'scraper_service' => 'api',
             'scraper_service_settings' => "wait-until=domcontentloaded\nsleep=3000",
+            'missing_price_out_of_stock' => true,
             'test_url' => 'https://www.smartinfostore.com.br/placa-de-video-leadertech-rx580-8gb-gddr5-256-bits-pv-lt-rx580-8g-d5',
             'locale_settings' => [
                 'locale' => 'pt_BR',
                 'currency' => 'BRL',
             ],
         ],
-        'notes' => 'A store of Dooca: the page is behind a bot protection, so the browser scraper reads it. The price is the product data of the page.',
+        'notes' => 'A store of Dooca: the price comes from the Schema.org data of the page, which is the price with Pix or boleto, and not the price of the card. A product that is not available has no price, and a missing price means out of stock, so the URL of a product that is unavailable can still be added.',
     ],
     [
         'name' => 'Gigantec',
@@ -481,28 +479,33 @@ return [
                 'type' => 'schema_org',
             ],
             'price' => [
-                'value' => null,
-                'type' => 'schema_org',
+                'value' => '[data-price-type="AvistaPrice"] .price',
+                'type' => 'selector',
             ],
             'image' => [
                 'value' => null,
                 'type' => 'schema_org',
             ],
             'availability' => [
-                'value' => null,
-                'type' => 'schema_org',
+                'value' => '.stock',
+                'type' => 'selector',
+                'match' => [
+                    'in_stock' => ['type' => 'regex', 'value' => '(?i)em estoque|in stock'],
+                    'default' => 'out_of_stock',
+                ],
             ],
         ],
         'settings' => [
             'scraper_service' => 'api',
             'scraper_service_settings' => "wait-until=domcontentloaded\nsleep=5000",
+            'missing_price_out_of_stock' => true,
             'test_url' => 'https://www.gigantec.com.br/',
             'locale_settings' => [
                 'locale' => 'pt_BR',
                 'currency' => 'BRL',
             ],
         ],
-        'notes' => 'The store is behind a Cloudflare check, so the browser scraper reads it. The price is the product data of the page.',
+        'notes' => 'The store is behind a Cloudflare check, so the browser scraper reads it. The price is the cash price, the one the store labels as "A Vista", and not the price of the card. A product that is not available has no price, and a missing price means out of stock, so the URL of a product that is unavailable can still be added.',
     ],
     [
         'name' => 'Pichau',
@@ -517,10 +520,196 @@ return [
                 'type' => 'schema_org',
             ],
             'price' => [
+                'value' => '[data-price-type="AvistaPrice"] .price',
+                'type' => 'selector',
+            ],
+            'image' => [
+                'value' => null,
+                'type' => 'schema_org',
+            ],
+            'availability' => [
+                'value' => '.stock',
+                'type' => 'selector',
+                'match' => [
+                    'in_stock' => ['type' => 'regex', 'value' => '(?i)em estoque|in stock'],
+                    'default' => 'out_of_stock',
+                ],
+            ],
+        ],
+        'settings' => [
+            'scraper_service' => 'api',
+            'scraper_service_settings' => "wait-until=domcontentloaded\nsleep=3000",
+            'missing_price_out_of_stock' => true,
+            'test_url' => 'https://www.pichau.com.br/computador-pichau-gamer-orpheus-amd-ryzen-5-5600x-geforce-rtx-3050-6gb-16gb-ddr4-ssd-m-2-480gb-45808',
+            'locale_settings' => [
+                'locale' => 'pt_BR',
+                'currency' => 'BRL',
+            ],
+        ],
+        'notes' => 'A store of Magento: the page is behind a bot protection and was in maintenance during the setup, so the browser scraper reads it. The price is the cash price, the one the store labels as "A Vista", and not the price of the card. A product that is not available has no price, and a missing price means out of stock, so the URL of a product that is unavailable can still be added.',
+    ],
+    [
+        'name' => 'Cia PC',
+        'slug' => 'cia-pc',
+        'domains' => [
+            ['domain' => 'ciapc.com.br'],
+            ['domain' => 'www.ciapc.com.br'],
+        ],
+        'scrape_strategy' => [
+            'title' => [
+                'value' => 'title',
+                'type' => 'json',
+            ],
+            'price' => [
+                'value' => 'price',
+                'type' => 'json',
+            ],
+            'image' => [
+                'value' => 'image',
+                'type' => 'json',
+            ],
+            'description' => [
+                'value' => 'description',
+                'type' => 'json',
+            ],
+            'availability' => [
+                'value' => 'availability',
+                'type' => 'json',
+                'match' => [
+                    'in_stock' => ['type' => 'match', 'value' => 'in_stock'],
+                    'out_of_stock' => ['type' => 'match', 'value' => 'out_of_stock'],
+                    'default' => 'out_of_stock',
+                ],
+            ],
+            'shipping' => [
+                'value' => 'shipping.description',
+                'type' => 'json',
+            ],
+        ],
+        'settings' => [
+            'scraper_service' => 'vtex',
+            'scraper_service_settings' => "zip_code=01310-100",
+            'test_url' => 'https://www.ciapc.com.br/placas-de-video/geforce/gpu-pcyes-rtx-2060-super-8gb-gddr6-256-bits-3x-dp-2x-hdmi-black-pvr20608tigr6df4',
+            'locale_settings' => [
+                'locale' => 'pt_BR',
+                'currency' => 'BRL',
+            ],
+        ],
+        'notes' => 'A VTEX store: the price comes from the catalog API of the store and the cheapest seller wins. The price that is monitored is the cash price, the one of the boleto or Pix payment, and not the price of the card. The site is behind a bot protection that blocks a datacenter connection, so it needs a residential connection, or the name of the VTEX account in the scraper service settings of the store, as "vtex_account=NOME", to read the catalog API of the account instead of the domain of the store.',
+    ],
+    [
+        'name' => 'Glacon',
+        'slug' => 'glacon',
+        'domains' => [
+            ['domain' => 'glacon.com.br'],
+            ['domain' => 'www.glacon.com.br'],
+        ],
+        'scrape_strategy' => [
+            'title' => [
+                'value' => null,
+                'type' => 'schema_org',
+            ],
+            'price' => [
+                'value' => 'span.woocommerce-Price-amount.amount',
+                'type' => 'selector',
+            ],
+            'image' => [
+                'value' => 'meta[property=og:image]|content',
+                'type' => 'selector',
+            ],
+            'description' => [
+                'value' => null,
+                'type' => 'schema_org',
+            ],
+            'availability' => [
+                'value' => '.stock',
+                'type' => 'selector',
+                'match' => [
+                    'in_stock' => ['type' => 'regex', 'value' => '(?i)em estoque|in stock|ultimas unidades|ultimas unidades'],
+                    'out_of_stock' => ['type' => 'regex', 'value' => '(?i)indisponivel|out of stock|esgotado'],
+                    'default' => 'out_of_stock',
+                ],
+            ],
+        ],
+        'settings' => [
+            'scraper_service' => 'http',
+            'scraper_service_settings' => '',
+            'missing_price_out_of_stock' => true,
+            'test_url' => 'https://glacon.com.br/produto/monitor-samsung-essential-s3-27-full-hd-ips-120hz-5ms-hdmi-ls27f320galmzd/',
+            'locale_settings' => [
+                'locale' => 'pt_BR',
+                'currency' => 'BRL',
+            ],
+        ],
+        'notes' => 'A store of WordPress and WooCommerce: the price is the price of the Pix payment, the one the store shows as "a vista no PIX", and not the price of the card. The site is behind a bot protection that blocks a datacenter connection, so it needs a residential connection. A product that is not available has no price, and a missing price means out of stock, so the URL of a product that is unavailable can still be added.',
+    ],
+    [
+        'name' => 'Aeroluz',
+        'slug' => 'aeroluz',
+        'domains' => [
+            ['domain' => 'aeroluz.com.br'],
+            ['domain' => 'www.aeroluz.com.br'],
+        ],
+        'scrape_strategy' => [
+            'title' => [
+                'value' => 'h1',
+                'type' => 'selector',
+            ],
+            'price' => [
+                'value' => '.product-section .price-wrapper .sh-pix-boleto',
+                'type' => 'selector',
+            ],
+            'image' => [
+                'value' => 'meta[property=og:image]|content',
+                'type' => 'selector',
+            ],
+            'description' => [
+                'value' => 'meta[name=description]|content',
+                'type' => 'selector',
+            ],
+            'availability' => [
+                'value' => '.stock',
+                'type' => 'selector',
+                'match' => [
+                    'in_stock' => ['type' => 'regex', 'value' => '(?i)em estoque|in stock|ultimas unidades'],
+                    'out_of_stock' => ['type' => 'regex', 'value' => '(?i)indisponivel|out of stock|esgotado'],
+                    'default' => 'out_of_stock',
+                ],
+            ],
+        ],
+        'settings' => [
+            'scraper_service' => 'api',
+            'scraper_service_settings' => "wait-until=domcontentloaded\nsleep=5000",
+            'missing_price_out_of_stock' => true,
+            'test_url' => 'https://www.aeroluz.com.br/produto/water-cooler-redragon-ccw-3015r-360mm-preto-argb-com-display-lcd-ccw-3015r-3249',
+            'locale_settings' => [
+                'locale' => 'pt_BR',
+                'currency' => 'BRL',
+            ],
+        ],
+        'notes' => 'The price is the price of the Pix or boleto payment, the one the store shows in the block of the price, and not the price of the card. The page is read with the browser scraper, because the block of the price only appears when the page is loaded. A product that is not available has no price, and a missing price means out of stock, so the URL of a product that is unavailable can still be added.',
+    ],
+    [
+        'name' => 'Lojas Renner',
+        'slug' => 'lojas-renner',
+        'domains' => [
+            ['domain' => 'lojasrenner.com.br'],
+            ['domain' => 'www.lojasrenner.com.br'],
+        ],
+        'scrape_strategy' => [
+            'title' => [
+                'value' => null,
+                'type' => 'schema_org',
+            ],
+            'price' => [
                 'value' => null,
                 'type' => 'schema_org',
             ],
             'image' => [
+                'value' => 'meta[property=og:image]|content',
+                'type' => 'selector',
+            ],
+            'description' => [
                 'value' => null,
                 'type' => 'schema_org',
             ],
@@ -530,14 +719,114 @@ return [
             ],
         ],
         'settings' => [
-            'scraper_service' => 'api',
-            'scraper_service_settings' => "wait-until=domcontentloaded\nsleep=3000",
-            'test_url' => 'https://www.pichau.com.br/computador-pichau-gamer-orpheus-amd-ryzen-5-5600x-geforce-rtx-3050-6gb-16gb-ddr4-ssd-m-2-480gb-45808',
+            'scraper_service' => 'http',
+            'scraper_service_settings' => '',
+            'test_url' => 'https://www.lojasrenner.com.br/p/batom-liquido-longa-duracao-maybelline-superstay-matte-ink-5ml-amazonian/-/A-547288853-COR547288853-MAYUYAMA.br.lr',
             'locale_settings' => [
                 'locale' => 'pt_BR',
                 'currency' => 'BRL',
             ],
         ],
-        'notes' => 'A store of Magento: the page is behind a bot protection and was in maintenance during the setup, so the browser scraper reads it. The price is the product data of the page.',
+        'notes' => 'A store of Next.js and Endeca: the price comes from the Schema.org data of the page, which is the price of the product. Renner sells with its own card, with other cards and with Pix, and the price of the product is the same in all of them, so the price that is monitored is the price that is paid. The shipping of the CEP is not added to the price.',
+    ],
+    [
+        'name' => 'Shopee BR',
+        'slug' => 'shopee-br',
+        'domains' => [
+            ['domain' => 'shopee.com.br'],
+            ['domain' => 'www.shopee.com.br'],
+        ],
+        'scrape_strategy' => [
+            'title' => [
+                'value' => 'title',
+                'type' => 'json',
+            ],
+            'price' => [
+                'value' => 'price',
+                'type' => 'json',
+            ],
+            'image' => [
+                'value' => 'image',
+                'type' => 'json',
+            ],
+            'description' => [
+                'value' => 'description',
+                'type' => 'json',
+            ],
+            'availability' => [
+                'value' => 'availability',
+                'type' => 'json',
+                'match' => [
+                    'in_stock' => ['type' => 'match', 'value' => 'in_stock'],
+                    'out_of_stock' => ['type' => 'match', 'value' => 'out_of_stock'],
+                    'default' => 'out_of_stock',
+                ],
+            ],
+            'shipping' => [
+                'value' => 'shipping.description',
+                'type' => 'json',
+            ],
+        ],
+        'settings' => [
+            'scraper_service' => 'shopee',
+            'scraper_service_settings' => "zip_code=40040-090",
+            'test_url' => 'https://shopee.com.br/Mochila-com-Corda%C3%A3o-Leve-e-Grande-Capacidade-Imperme%C3%A1vel-para-Nata%C3%A7%C3%A3o-Praia-Piscina-Compartimento-Seco-e-%C3%9Amido-i.1512212414.20998319133',
+            'locale_settings' => [
+                'locale' => 'pt_BR',
+                'currency' => 'BRL',
+            ],
+        ],
+        'notes' => 'The price comes from the API of Shopee: the cheapest variation of the product is compared, and the tax of the import and the shipping of the CEP are added to it, so the price that is monitored is the total price of the item for the CEP of the store. A product that comes from abroad pays the tax of the import, and a product that is sold in Brazil does not. Change the CEP in the scraper service settings of the store.',
+    ],
+    [
+        'name' => 'AliExpress BR',
+        'slug' => 'aliexpress-br',
+        'domains' => [
+            ['domain' => 'aliexpress.com'],
+            ['domain' => 'www.aliexpress.com'],
+            ['domain' => 'pt.aliexpress.com'],
+        ],
+        'scrape_strategy' => [
+            'title' => [
+                'value' => 'title',
+                'type' => 'json',
+            ],
+            'price' => [
+                'value' => 'price',
+                'type' => 'json',
+            ],
+            'image' => [
+                'value' => 'image',
+                'type' => 'json',
+            ],
+            'description' => [
+                'value' => 'description',
+                'type' => 'json',
+            ],
+            'availability' => [
+                'value' => 'availability',
+                'type' => 'json',
+                'match' => [
+                    'in_stock' => ['type' => 'match', 'value' => 'in_stock'],
+                    'out_of_stock' => ['type' => 'match', 'value' => 'out_of_stock'],
+                    'default' => 'out_of_stock',
+                ],
+            ],
+            'shipping' => [
+                'value' => 'shipping.description',
+                'type' => 'json',
+            ],
+        ],
+        'settings' => [
+            'scraper_service' => 'aliexpress',
+            'scraper_service_settings' => '',
+            'test_url' => 'https://pt.aliexpress.com/item/1005008187017898.html',
+            'locale_settings' => [
+                'locale' => 'pt_BR',
+                'currency' => 'BRL',
+            ],
+        ],
+        'notes' => 'The price comes from the data of the product page: it is the price of the product itself, and not the price of a first order, and the tax of the import is added to it when the product does not come from Brazil, so the price that is monitored is the total price of the item. The shipping of the item is in the shipping field.',
     ],
 ];
+

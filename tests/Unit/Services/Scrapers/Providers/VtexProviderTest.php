@@ -82,6 +82,54 @@ class VtexProviderTest extends TestCase
         $this->assertStringContainsString('arquivos/ids/640226-600-600', $product['image']);
     }
 
+    public function test_the_cash_price_of_the_installment_is_the_price_that_is_followed(): void
+    {
+        Http::fake([
+            '*' => Http::response([$this->product([[
+                'sellerId' => '1',
+                'sellerName' => 'Loja',
+                'commertialOffer' => [
+                    'Price' => 59.90,
+                    'ListPrice' => 79.90,
+                    'AvailableQuantity' => 10,
+                    'IsAvailable' => true,
+                    'Installments' => [
+                        ['Name' => 'Boleto à vista', 'Value' => 53.91],
+                        ['Name' => '2x de R$ 29,95', 'Value' => 59.90],
+                    ],
+                ],
+            ]])]),
+        ]);
+
+        $product = $this->provider()->fetchProduct('https://www.paguemenos.com.br/power-calcio/p/40979');
+
+        $this->assertNotNull($product);
+        $this->assertSame(53.91, $product['price']);
+    }
+
+    public function test_the_price_of_the_offer_is_used_when_there_is_no_cash_installment(): void
+    {
+        Http::fake([
+            '*' => Http::response([$this->product([[
+                'sellerId' => '1',
+                'sellerName' => 'Loja',
+                'commertialOffer' => [
+                    'Price' => 59.90,
+                    'AvailableQuantity' => 10,
+                    'IsAvailable' => true,
+                    'Installments' => [
+                        ['Name' => '2x de R$ 29,95', 'Value' => 59.90],
+                    ],
+                ],
+            ]])]),
+        ]);
+
+        $product = $this->provider()->fetchProduct('https://www.paguemenos.com.br/power-calcio/p/40979');
+
+        $this->assertNotNull($product);
+        $this->assertSame(59.90, $product['price']);
+    }
+
     public function test_looks_the_product_up_by_the_id_after_the_p(): void
     {
         Http::fake(function (Request $request) {

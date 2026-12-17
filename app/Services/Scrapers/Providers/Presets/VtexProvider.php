@@ -169,7 +169,7 @@ class VtexProvider extends StoreApiProvider
                     continue;
                 }
 
-                $price = (float) data_get($offer, 'Price', 0);
+                $price = $this->spotPrice($offer);
 
                 if ($price <= 0) {
                     continue;
@@ -197,6 +197,38 @@ class VtexProvider extends StoreApiProvider
         }
 
         return $offers;
+    }
+
+    /**
+     * The price the buyer pays in one payment.
+     *
+     * The catalog of a VTEX store gives the price of the offer and the
+     * installments of it. The installment of one payment is the price a
+     * buyer pays with boleto or Pix, so it is the price that is followed.
+     *
+     * @param  array<string, mixed>  $offer
+     */
+    protected function spotPrice(array $offer): float
+    {
+        foreach (data_get($offer, 'Installments', []) as $installment) {
+            if (! is_array($installment)) {
+                continue;
+            }
+
+            $name = strtolower((string) data_get($installment, 'Name', ''));
+
+            if (! str_contains($name, 'vista') && ! str_contains($name, 'boleto') && ! str_contains($name, 'pix')) {
+                continue;
+            }
+
+            $value = (float) data_get($installment, 'Value', 0);
+
+            if ($value > 0) {
+                return $value;
+            }
+        }
+
+        return (float) data_get($offer, 'Price', 0);
     }
 
     /**

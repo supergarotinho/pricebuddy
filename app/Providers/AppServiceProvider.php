@@ -19,6 +19,7 @@ use App\Services\Helpers\QueueHelper;
 use App\Services\Helpers\SettingsHelper;
 use App\Services\Oidc\OidcClaims;
 use App\Services\Scrapers\GuardedWebScraperApi;
+use App\Services\Scrapers\Providers\Presets\AliExpressProvider;
 use App\Services\Scrapers\Providers\Presets\CustomFetchApiProvider;
 use App\Services\Scrapers\Providers\Presets\KabumProvider;
 use App\Services\Scrapers\Providers\Presets\MercadoLivreProvider;
@@ -30,6 +31,7 @@ use App\Services\Scrapers\Providers\Presets\ScavioProvider;
 use App\Services\Scrapers\Providers\Presets\ScraperApiProvider;
 use App\Services\Scrapers\Providers\Presets\ScrapflyProvider;
 use App\Services\Scrapers\Providers\Presets\ScrapingBeeProvider;
+use App\Services\Scrapers\Providers\Presets\ShopeeProvider;
 use App\Services\Scrapers\Providers\Presets\ZenRowsProvider;
 use App\Services\Scrapers\Providers\ScraperProviderRegistry;
 use App\Services\Scrapers\ScraperFactory;
@@ -112,6 +114,8 @@ class AppServiceProvider extends ServiceProvider
             VtexProvider::class,
             KabumProvider::class,
             ShopifyProvider::class,
+            ShopeeProvider::class,
+            AliExpressProvider::class,
         ] as $provider) {
             $registry->register($provider);
         }
