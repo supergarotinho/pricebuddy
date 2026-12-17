@@ -557,45 +557,37 @@ return [
         ],
         'scrape_strategy' => [
             'title' => [
-                'value' => 'title',
-                'type' => 'json',
+                'value' => 'h1',
+                'type' => 'selector',
             ],
             'price' => [
-                'value' => 'price',
-                'type' => 'json',
+                'value' => '.preco-avista',
+                'type' => 'selector',
             ],
             'image' => [
-                'value' => 'image',
-                'type' => 'json',
+                'value' => 'meta[property=og:image]|content',
+                'type' => 'selector',
             ],
             'description' => [
-                'value' => 'description',
-                'type' => 'json',
+                'value' => 'meta[name=description]|content',
+                'type' => 'selector',
             ],
             'availability' => [
-                'value' => 'availability',
-                'type' => 'json',
-                'match' => [
-                    'in_stock' => ['type' => 'match', 'value' => 'in_stock'],
-                    'out_of_stock' => ['type' => 'match', 'value' => 'out_of_stock'],
-                    'default' => 'out_of_stock',
-                ],
-            ],
-            'shipping' => [
-                'value' => 'shipping.description',
-                'type' => 'json',
+                'value' => null,
+                'type' => 'schema_org',
             ],
         ],
         'settings' => [
-            'scraper_service' => 'vtex',
-            'scraper_service_settings' => "zip_code=01310-100",
+            'scraper_service' => 'api',
+            'scraper_service_settings' => "wait-until=domcontentloaded\nsleep=3000",
+            'missing_price_out_of_stock' => true,
             'test_url' => 'https://www.ciapc.com.br/placas-de-video/geforce/gpu-pcyes-rtx-2060-super-8gb-gddr6-256-bits-3x-dp-2x-hdmi-black-pvr20608tigr6df4',
             'locale_settings' => [
                 'locale' => 'pt_BR',
                 'currency' => 'BRL',
             ],
         ],
-        'notes' => 'A VTEX store: the price comes from the catalog API of the store and the cheapest seller wins. The price that is monitored is the cash price, the one of the boleto or Pix payment, and not the price of the card. The site is behind a bot protection that blocks a datacenter connection, so it needs a residential connection, or the name of the VTEX account in the scraper service settings of the store, as "vtex_account=NOME", to read the catalog API of the account instead of the domain of the store.',
+        'notes' => 'A store of Tray: the page is read with the browser scraper, because the site is behind a bot protection that blocks a datacenter connection. The price that is monitored is the cash price, the one of the boleto or Pix payment (the "preco-avista" block), and not the price of the card. The stock comes from the Schema.org data of the page. A product that is not available has no price, and a missing price means out of stock, so the URL of a product that is unavailable can still be added.',
     ],
     [
         'name' => 'Glacon',
@@ -656,7 +648,7 @@ return [
                 'type' => 'selector',
             ],
             'price' => [
-                'value' => '.product-section .price-wrapper .sh-pix-boleto',
+                'value' => '.product-section .price-wrapper .pix-and-slip span',
                 'type' => 'selector',
             ],
             'image' => [
@@ -668,11 +660,11 @@ return [
                 'type' => 'selector',
             ],
             'availability' => [
-                'value' => '.stock',
+                'value' => 'input[data-available-quantity]|data-available-quantity',
                 'type' => 'selector',
                 'match' => [
-                    'in_stock' => ['type' => 'regex', 'value' => '(?i)em estoque|in stock|[úu]ltimas unidades'],
-                    'out_of_stock' => ['type' => 'regex', 'value' => '(?i)indispon[ií]vel|out of stock|esgotado'],
+                    'in_stock' => ['type' => 'regex', 'value' => '^[1-9]'],
+                    'out_of_stock' => ['type' => 'regex', 'value' => '^0$'],
                     'default' => 'out_of_stock',
                 ],
             ],
@@ -687,7 +679,7 @@ return [
                 'currency' => 'BRL',
             ],
         ],
-        'notes' => 'The price is the price of the Pix or boleto payment, the one the store shows in the block of the price, and not the price of the card. The page is read with the browser scraper, because the block of the price only appears when the page is loaded. A product that is not available has no price, and a missing price means out of stock, so the URL of a product that is unavailable can still be added.',
+        'notes' => 'The price is the price of the Pix or boleto payment, the one the store shows in the block of the price (the "pix-and-slip" block), and not the price of the card. The stock is the quantity the page shows in the cart button, so a product that is not available is out of stock while the page still shows its price, and the price is kept as a reference. The page is read with the browser scraper, because the block of the price only appears when the page is loaded.',
     ],
     [
         'name' => 'Lojas Renner',

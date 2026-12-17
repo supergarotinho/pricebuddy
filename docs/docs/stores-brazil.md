@@ -11,7 +11,7 @@ reais (`BRL`) and the `pt_BR` locale:
 | Magazine Luiza | magazineluiza.com.br | `vtex` provider | Yes |
 | Pague Menos | paguemenos.com.br | `vtex` provider | Yes |
 | Drogasil | drogasil.com.br | `vtex` provider | Yes |
-| Cia PC | ciapc.com.br | `vtex` provider | Yes |
+| Cia PC | ciapc.com.br | Browser (API) | No |
 | Livestore Online | livestoreonline.com.br | HTTP | No |
 | Undo Store | undostore.com | `shopify` provider | No |
 | Alligator Shop | alligatorshop.com.br | Browser (API) | No |
@@ -162,7 +162,7 @@ on the provider, under **Client ID** and **Client secret**:
 Without them the provider still works, but it only uses the offer of the URL
 instead of comparing every seller.
 
-## VTEX stores (Netshoes, Magazine Luiza, Pague Menos, Drogasil, Cia PC)
+## VTEX stores (Netshoes, Magazine Luiza, Pague Menos, Drogasil)
 
 A VTEX store serves its catalog API on its own domain. The provider looks the
 product up by the id in the URL, by the sku at the end of the slug or by the
@@ -179,8 +179,7 @@ CEP of the store.
 
 Drogasil answers a plain request with a bot protection page, so its store has
 the `vtex_account=drogariasp` option and the price comes from the catalog API
-of the account. Cia PC is behind the same kind of protection, so it may need
-the `vtex_account` option as well.
+of the account.
 
 ## KaBuM and the coupon
 
@@ -229,6 +228,36 @@ followed is the price of the product itself and **not** the price of a first
 order, and the tax of the import is added to it when the product does not come
 from Brazil, so the monitored price is the total price of the item. The
 shipping of the item is in the `shipping` field.
+
+## Check the selector of a store read from the page
+
+A store that is read from the page has a selector for the price, the title, the
+image and the stock. A store that shows its price only to a browser, or that is
+behind a bot protection, needs a browser, and the page that the browser reads is
+the one that tells which selector reads the price. The `buddy:dump-page` command
+prints that page:
+
+```bash
+# The page of the product, as the service of the store reads it
+php artisan buddy:dump-page "https://www.aeroluz.com.br/produto/..." --store=aeroluz --out=page.html
+
+# The elements that have a price or a stock in the class, to find the selector
+php artisan buddy:dump-page "https://www.aeroluz.com.br/produto/..." --store=aeroluz --elements
+```
+
+The command uses the scraper service of the store, with its own options, so the
+page is the one the app really reads. With `--service=http` the page is read
+with a plain request, and with `--service=api` it is read with the browser of
+the `scraper` container.
+
+The stores that read the price of the page do it this way:
+
+| Store | Price | Stock |
+|---|---|---|
+| Cia PC | `.preco-avista` (the cash price, the one of Pix or boleto) | The Schema.org data of the page |
+| Aeroluz | `.product-section .price-wrapper .pix-and-slip span` (the cash price) | The quantity of the cart button (`data-available-quantity`) |
+| Glacon | The Schema.org data of the page (the cash price) | `.stock` |
+| Livestore Online | `.js-payment-discount-price-product` (the price with Pix) | The Schema.org data of the page |
 
 ## Stores read from the page
 
