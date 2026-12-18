@@ -24,6 +24,53 @@ from helpers import (
 logger = logging.getLogger(__name__)
 
 
+def parse_request_headers(extra_http_headers):
+    """The headers and the cookies of the request.
+
+    The headers come as "Name:Value;Name2:Value2". The cookies of a header
+    "Cookie" are separated by ";", so a fragment that has no ":" is a cookie of
+    the header before it, and not a header of its own.
+
+    Returns the headers and the cookies as a tuple of a dictionary and a list.
+    """
+    headers = {}
+    cookies = []
+    fragments = [f.strip() for f in (extra_http_headers or '').split(';') if f.strip()]
+    in_cookie = False
+
+    for fragment in fragments:
+        if in_cookie and '=' in fragment:
+            cookie_name, _, cookie_value = fragment.partition('=')
+            cookies.append((cookie_name.strip(), cookie_value.strip()))
+            continue
+
+        if ':' not in fragment:
+            continue
+
+        name, _, value = fragment.partition(':')
+        name = name.strip()
+        value = value.strip()
+
+        if not name:
+            continue
+
+        if name.lower() == 'cookie':
+            in_cookie = True
+
+            for cookie in value.split(';'):
+                cookie_name, _, cookie_value = cookie.partition('=')
+
+                if cookie_name.strip():
+                    cookies.append((cookie_name.strip(), cookie_value.strip()))
+
+            continue
+
+        in_cookie = False
+        headers[name] = value
+
+    return headers, cookies
+
+
 def register_routes(app, cache_dir, user_scripts_dir, screenshots_dir, 
                     default_cache, default_full_content, default_screenshot,
                     default_user_scripts, default_user_scripts_timeout,
@@ -227,29 +274,7 @@ def register_routes(app, cache_dir, user_scripts_dir, screenshots_dir,
                 # The headers, the cookies and the locale of the request.
                 # A store that shows the price of the destination of the buyer,
                 # such as AliExpress, needs the cookie of the store.
-                cookies = []
-                headers = {}
-
-                if extra_http_headers:
-                    for header in extra_http_headers.split(';'):
-                        if ':' not in header:
-                            continue
-
-                        name, _, value = header.partition(':')
-                        name = name.strip()
-                        value = value.strip()
-
-                        if not name:
-                            continue
-
-                        if name.lower() == 'cookie':
-                            for cookie in value.split(';'):
-                                cookie_name, _, cookie_value = cookie.partition('=')
-                                cookies.append((cookie_name.strip(), cookie_value.strip()))
-
-                            continue
-
-                        headers[name] = value
+                headers, cookies = parse_request_headers(extra_http_headers)
 
                 if locale:
                     try:
