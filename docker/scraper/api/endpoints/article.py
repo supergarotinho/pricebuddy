@@ -166,7 +166,10 @@ def register_routes(app, cache_dir, user_scripts_dir, screenshots_dir,
                 'incognito': incognito,
             }
 
-            if device:
+            # SeleniumBase knows a set of devices, and the default of the
+            # image is not one of them, so it is only given when it is a
+            # device that SeleniumBase emulates.
+            if device and device.lower() != 'desktop chrome':
                 driver_kwargs['device'] = device
 
             # SeleniumBase takes the proxy without the user and the password, and
