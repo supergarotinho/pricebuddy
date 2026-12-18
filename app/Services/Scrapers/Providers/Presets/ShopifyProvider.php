@@ -3,6 +3,7 @@
 namespace App\Services\Scrapers\Providers\Presets;
 
 use App\Services\Scrapers\Providers\StoreApiProvider;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -14,6 +15,16 @@ use Illuminate\Support\Facades\Http;
  */
 class ShopifyProvider extends StoreApiProvider
 {
+    /**
+     * The browser the store sees.
+     */
+    protected const string USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+    /**
+     * How long the provider waits before it asks a rate limited store again.
+     */
+    protected const int RETRY_MICROSECONDS = 1500000;
+
     public function typeKey(): string
     {
         return 'shopify';
@@ -339,22 +350,22 @@ class ShopifyProvider extends StoreApiProvider
      */
     protected function page(string $url): ?string
     {
-        try {
-            $response = Http::withHeaders([
-                'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-                'Accept-Language' => 'pt-BR,pt;q=0.9',
-            ])
-                ->withOptions($this->requestOptions())
-                ->timeout(25)
-                ->get($url);
-        } catch (\Throwable $e) {
-            logger()->warning('Shopify page request failed', ['url' => $url, 'error' => $e->getMessage()]);
+        $response = $this->request($url, 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', 25);
 
+        if ($response === null) {
             return null;
         }
 
-        if (! $response->successful()) {
-            logger()->warning('Shopify page error', ['url' => $url, 'status' => $response->status()]);
+        // A store that rate limits the request answers 429 and answers again a
+        // moment later.
+        if ($response->status() === 429) {
+            usleep(self::RETRY_MICROSECONDS);
+
+            $response = $this->request($url, 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', 25);
+        }
+
+        if ($response === null || ! $response->successful()) {
+            logger()->warning('Shopify page error', ['url' => $url, 'status' => $response?->status()]);
 
             return null;
         }
@@ -369,20 +380,22 @@ class ShopifyProvider extends StoreApiProvider
      */
     protected function get(string $url): ?array
     {
-        try {
-            $response = Http::acceptJson()
-                ->withHeaders(['User-Agent' => 'PriceBuddy/1.0'])
-                ->withOptions($this->requestOptions())
-                ->timeout(20)
-                ->get($url);
-        } catch (\Throwable $e) {
-            logger()->warning('Shopify request failed', ['url' => $url, 'error' => $e->getMessage()]);
+        $response = $this->request($url, 'application/json', 20);
 
+        if ($response === null) {
             return null;
         }
 
-        if (! $response->successful()) {
-            logger()->warning('Shopify error', ['url' => $url, 'status' => $response->status()]);
+        // The JSON of the store is rate limited, and a store that answers 429
+        // answers again a moment later.
+        if ($response->status() === 429) {
+            usleep(self::RETRY_MICROSECONDS);
+
+            $response = $this->request($url, 'application/json', 20);
+        }
+
+        if ($response === null || ! $response->successful()) {
+            logger()->warning('Shopify error', ['url' => $url, 'status' => $response?->status()]);
 
             return null;
         }
@@ -390,5 +403,29 @@ class ShopifyProvider extends StoreApiProvider
         $data = $response->json();
 
         return is_array($data) ? $data : null;
+    }
+
+    /**
+     * A GET on the store, with the headers of a browser.
+     *
+     * A store that answers a request of a bot with a 429 answers a browser
+     * with the product.
+     */
+    protected function request(string $url, string $accept, int $timeout): ?Response
+    {
+        try {
+            return Http::withHeaders([
+                'User-Agent' => self::USER_AGENT,
+                'Accept' => $accept,
+                'Accept-Language' => 'pt-BR,pt;q=0.9',
+            ])
+                ->withOptions($this->requestOptions())
+                ->timeout($timeout)
+                ->get($url);
+        } catch (\Throwable $e) {
+            logger()->warning('Shopify request failed', ['url' => $url, 'error' => $e->getMessage()]);
+
+            return null;
+        }
     }
 }

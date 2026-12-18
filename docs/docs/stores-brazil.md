@@ -248,16 +248,23 @@ php artisan buddy:dump-page "https://www.aeroluz.com.br/produto/..." --store=aer
 The command uses the scraper service of the store, with its own options, so the
 page is the one the app really reads. With `--service=http` the page is read
 with a plain request, and with `--service=api` it is read with the browser of
-the `scraper` container.
+the `scraper` container. A store that reads its price from an API, like Shopee
+or AliExpress, has a page as well, so the browser reads it when no service is
+given.
 
 The stores that read the price of the page do it this way:
 
 | Store | Price | Stock |
 |---|---|---|
-| Cia PC | `.preco-avista` (the cash price, the one of Pix or boleto) | The Schema.org data of the page |
+| Cia PC | `#produto_preco .preco-avista` (the cash price, the one of Pix or boleto) | The Schema.org data of the page |
 | Aeroluz | `.product-section .price-wrapper .pix-and-slip span` (the cash price) | The quantity of the cart button (`data-available-quantity`) |
+| Pichau | `[class*="price_vista-extraSpacePriceVista"]` (the cash price) | The Schema.org data of the page |
 | Glacon | The Schema.org data of the page (the cash price) | `.stock` |
 | Livestore Online | `.js-payment-discount-price-product` (the price with Pix) | The Schema.org data of the page |
+
+> A page of a store shows the price of other products as well, so a selector
+> that is not bound to the price box of the product reads the price of another
+> product. The selector of Cia PC is bound to `#produto_preco` for that reason.
 
 ## Stores read from the page
 

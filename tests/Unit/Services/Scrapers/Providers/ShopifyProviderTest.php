@@ -105,6 +105,35 @@ class ShopifyProviderTest extends TestCase
         $this->assertSame(649.99, $product['price']);
     }
 
+    public function test_it_asks_the_json_of_the_store_again_when_it_is_rate_limited(): void
+    {
+        Http::fake([
+            '*' => Http::sequence()
+                ->push('Too many requests', 429)
+                ->push($this->product()),
+        ]);
+
+        $product = (new ShopifyProvider)->fetchProduct('https://undostore.com/products/the-surfer-people-on-t');
+
+        $this->assertNotNull($product);
+        $this->assertSame(649.99, $product['price']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_it_asks_the_store_as_a_browser(): void
+    {
+        Http::fake(function (Request $request) {
+            $this->assertStringContainsString('Mozilla/5.0', $request->header('User-Agent')[0] ?? '');
+
+            return Http::response($this->product());
+        });
+
+        $product = (new ShopifyProvider)->fetchProduct('https://undostore.com/products/the-surfer-people-on-t');
+
+        $this->assertNotNull($product);
+        $this->assertSame(649.99, $product['price']);
+    }
+
     public function test_no_product_when_the_store_does_not_answer(): void
     {
         Http::fake([

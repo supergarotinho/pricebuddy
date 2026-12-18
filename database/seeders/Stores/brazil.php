@@ -520,7 +520,7 @@ return [
                 'type' => 'schema_org',
             ],
             'price' => [
-                'value' => '[data-price-type="AvistaPrice"] .price',
+                'value' => '[class*="price_vista-extraSpacePriceVista"]',
                 'type' => 'selector',
             ],
             'image' => [
@@ -528,12 +528,8 @@ return [
                 'type' => 'schema_org',
             ],
             'availability' => [
-                'value' => '.stock',
-                'type' => 'selector',
-                'match' => [
-                    'in_stock' => ['type' => 'regex', 'value' => '(?i)em estoque|in stock'],
-                    'default' => 'out_of_stock',
-                ],
+                'value' => null,
+                'type' => 'schema_org',
             ],
         ],
         'settings' => [
@@ -546,7 +542,7 @@ return [
                 'currency' => 'BRL',
             ],
         ],
-        'notes' => 'A store of Magento: the page is behind a bot protection and was in maintenance during the setup, so the browser scraper reads it. The price is the cash price, the one the store labels as "A Vista", and not the price of the card. A product that is not available has no price, and a missing price means out of stock, so the URL of a product that is unavailable can still be added.',
+        'notes' => 'A store of Magento: the page is behind a bot protection, so the browser scraper reads it. The price is the cash price, the one the store labels as "à vista ... no PIX", and not the price of the card. The stock is the label of the availability of the page ("Produto Disponível"). A product that is not available has no price, and a missing price means out of stock, so the URL of a product that is unavailable can still be added.',
     ],
     [
         'name' => 'Cia PC',
@@ -561,7 +557,7 @@ return [
                 'type' => 'selector',
             ],
             'price' => [
-                'value' => '.preco-avista',
+                'value' => '#produto_preco .preco-avista',
                 'type' => 'selector',
             ],
             'image' => [
@@ -587,7 +583,7 @@ return [
                 'currency' => 'BRL',
             ],
         ],
-        'notes' => 'A store of Tray: the page is read with the browser scraper, because the site is behind a bot protection that blocks a datacenter connection. The price that is monitored is the cash price, the one of the boleto or Pix payment (the "preco-avista" block), and not the price of the card. The stock comes from the Schema.org data of the page. A product that is not available has no price, and a missing price means out of stock, so the URL of a product that is unavailable can still be added.',
+        'notes' => 'A store of Tray: the page is read with the browser scraper, because the site is behind a bot protection that blocks a datacenter connection. The price that is monitored is the cash price, the one of the boleto or Pix payment (the "preco-avista" block of the price box of the product), and not the price of the card. The stock comes from the Schema.org data of the page. A product that is not available has no price, and a missing price means out of stock, so the URL of a product that is unavailable can still be added.',
     ],
     [
         'name' => 'Glacon',

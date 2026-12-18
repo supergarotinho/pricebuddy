@@ -70,9 +70,11 @@ class DumpPage extends Command
         $service = (string) ($this->option('service') ?: ($store?->scraper_service ?: ScraperService::Http->value));
 
         if (! in_array($service, ScraperService::values(), true)) {
-            $this->error('The scraper service "'.$service.'" does not read a page. Use "http" or "api".');
-
-            return self::FAILURE;
+            // A store that reads its price from an API still has a page, and the
+            // page is what tells which selector reads the price when the API of
+            // the store is blocked. So the browser reads it.
+            $this->components->twoColumnDetail('Service', $service.' (a página é lida pelo navegador)');
+            $service = ScraperService::Api->value;
         }
 
         $scraper = WebScraper::make($service)

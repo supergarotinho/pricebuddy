@@ -88,6 +88,24 @@ class BrazilStoreStrategyTest extends TestCase
         $this->assertSame(1296.75, CurrencyHelper::toFloat($value, 'pt_BR', 'BRL'));
     }
 
+    public function test_the_cash_price_of_cia_pc_is_the_one_of_its_own_price_box(): void
+    {
+        $store = $this->store('cia-pc');
+        $slot = $store->scrape_strategy->price;
+
+        $this->assertNotNull($slot);
+
+        // The page of the store shows the price of other products as well, and
+        // the first one is not the product of the URL.
+        $value = StrategyExtractor::extract(
+            (new WebScraperFake)->setBody($this->ciaPcPage()),
+            $slot,
+            'price'
+        );
+
+        $this->assertStringNotContainsString('4.788', (string) $value);
+    }
+
     public function test_it_reads_the_stock_of_cia_pc_from_the_schema_of_the_page(): void
     {
         $store = $this->store('cia-pc');
@@ -119,6 +137,60 @@ class BrazilStoreStrategyTest extends TestCase
 
         $this->assertSame('api', $store->scraper_service);
         $this->assertTrue($store->missing_price_out_of_stock);
+    }
+
+    public function test_it_reads_the_cash_price_of_pichau(): void
+    {
+        $store = $this->store('pichau');
+        $slot = $store->scrape_strategy->price;
+
+        $this->assertNotNull($slot);
+
+        $value = StrategyExtractor::extract(
+            (new WebScraperFake)->setBody($this->pichauPage()),
+            $slot,
+            'price'
+        );
+
+        $this->assertStringContainsString('2.199,99', (string) $value);
+        $this->assertSame(2199.99, CurrencyHelper::toFloat($value, 'pt_BR', 'BRL'));
+    }
+
+    public function test_it_reads_the_name_and_the_image_of_pichau(): void
+    {
+        $store = $this->store('pichau');
+
+        $title = StrategyExtractor::extract(
+            (new WebScraperFake)->setBody($this->pichauPage()),
+            $store->scrape_strategy->title,
+            'title'
+        );
+
+        $image = StrategyExtractor::extract(
+            (new WebScraperFake)->setBody($this->pichauPage()),
+            $store->scrape_strategy->image,
+            'image'
+        );
+
+        $this->assertSame('Processador AMD Ryzen 9 5900XT, 16-Core, 32-Threads, 3.3GHz (4.8GHz Turbo), Cache 72MB, AM4, 100-100001581WOF', $title);
+        $this->assertStringContainsString('media.pichau.com.br', (string) $image);
+    }
+
+    public function test_it_reads_the_stock_of_pichau(): void
+    {
+        $store = $this->store('pichau');
+        $slot = $store->scrape_strategy->availability;
+
+        $this->assertNotNull($slot);
+        $this->assertSame(ScraperStrategyType::SchemaOrg, $slot->type);
+
+        $value = StrategyExtractor::extract(
+            (new WebScraperFake)->setBody($this->pichauPage()),
+            $slot,
+            'availability'
+        );
+
+        $this->assertSame(StockStatus::InStock, StockStatus::resolveAvailability($value, $slot));
     }
 
     protected function store(string $slug): Store
@@ -173,7 +245,8 @@ HTML;
     }
 
     /**
-     * The block of the price of a product of the Cia PC.
+     * The block of the price of a product of the Cia PC, with the price of
+     * another product before it, the way the page shows it.
      */
     protected function ciaPcPage(): string
     {
@@ -187,17 +260,55 @@ HTML;
     </script>
   </head>
   <body>
+    <div class="product-installments">
+      <span class="preco-avista precoAvista"> R$ 4.788 , 00 </span>
+    </div>
     <div id="product-wrapper" class="product-wrapper">
       <h1>PROCESSADOR AMD RYZEN 7 5700X, 4.6GHZ MAX TURBO, CACHE 36MB, 8 CORE, 16 THREADS, AM4 - 100-100000926WOF</h1>
       <div class="product-info product-availability"><span class="bold">Disponibilidade:</span> Imediata </div>
       <div class="product-price product-price-tray">
         <div id="produto_preco">
           <span class="PrecoPrincipal color-tone-2"> R$ 1.365,00 </span>
-          <span class="preco-avista precoAvista"> R$ 1.296 , 75 </span>
+          <span id="info_preco">
+            <span class="preco-avista precoAvista"> R$ 1.296 , 75 </span>
+          </span>
           <span class="preco-parc2"> ou 12 x </span>
           <strong class="preco-parc2"> R$ 136 , 14 </strong>
         </div>
       </div>
+    </div>
+  </body>
+</html>
+HTML;
+    }
+
+    /**
+     * The block of the price of a product of the Pichau.
+     */
+    protected function pichauPage(): string
+    {
+        return <<<'HTML'
+<!doctype html>
+<html lang="pt-BR" class="light">
+  <head>
+    <title>Processador AMD Ryzen 9 5900XT | Pichau</title>
+    <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"Product","name":"Processador AMD Ryzen 9 5900XT, 16-Core, 32-Threads, 3.3GHz (4.8GHz Turbo), Cache 72MB, AM4, 100-100001581WOF","image":"https://media.pichau.com.br/media/catalog/product/cache/74c1057f7991b4edb2bc7bdaa94de933/1/0/100-100001581wof.jpg","offers":{"@type":"Offer","priceCurrency":"BRL","price":"2588.22","availability":"https://schema.org/InStock"}}
+    </script>
+  </head>
+  <body>
+    <h1 class="MuiTypography-root MuiTypography-h6 mui-1ri6pu6-product_info_title" data-cy="product-page-title">Processador AMD Ryzen 9 5900XT, 16-Core, 32-Threads, 3.3GHz (4.8GHz Turbo), Cache 72MB, AM4, 100-100001581WOF</h1>
+    <div class="MuiBox-root mui-ysen8z-availabilityBox">
+      <div class="mui-1llxyz2-availability_sku">
+        <span title="Produto será enviado a partir da data informada na descrição." class="mui-fqetw3-availability">Produto Disponível</span>
+      </div>
+    </div>
+    <div class="MuiBox-root mui-qw3ga7-price_from">de <span class="mui-3ij2mi-strikeThrough">R$&nbsp;2.840,90</span> por:</div>
+    <span class="mui-whrtxo-price_vista_text-smallFontsPricePix">à vista</span>
+    <div class="mui-1jk88bq-price_vista-extraSpacePriceVista">R$&nbsp;2.199,99</div>
+    <span class="mui-1vuxjsq-price_vista_additional-smallFontsPricePix">no PIX com 15% desconto</span>
+    <div class="MuiBox-root mui-s1fvsl-section">
+      <div class="mui-7ie9un-price_total">R$&nbsp;2.588,22</div>
     </div>
   </body>
 </html>

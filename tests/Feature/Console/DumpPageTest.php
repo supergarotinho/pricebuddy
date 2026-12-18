@@ -35,12 +35,16 @@ HTML;
         $this->artisan('buddy:dump-page', ['url' => ''])->assertFailed();
     }
 
-    public function test_it_fails_when_the_service_does_not_read_a_page(): void
+    public function test_it_reads_the_page_with_the_browser_when_the_store_uses_an_api(): void
     {
+        // A store that reads its price from an API still has a page, and the
+        // page is what tells which selector reads the price.
         $this->artisan('buddy:dump-page', [
             'url' => 'https://example.com/p',
-            '--service' => 'vtex',
-        ])->assertFailed();
+            '--service' => 'shopee',
+        ])
+            ->doesntExpectOutputToContain('does not read a page')
+            ->assertFailed();
     }
 
     public function test_it_writes_the_page_of_the_url(): void
