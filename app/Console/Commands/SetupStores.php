@@ -31,7 +31,8 @@ class SetupStores extends Command
         .' {--update : Update the stores that already exist}'
         .' {--cep= : The CEP of the shipping cost, for example 01310-100}'
         .' {--city= : The city the shipping is calculated for, for example Salvador}'
-        .' {--coupon= : The coupon of the stores that use one}';
+        .' {--coupon= : The coupon of the stores that use one}'
+        .' {--proxy= : The HTTP proxy the requests of the providers go through, for example http://177.30.57.244:5050}';
 
     /**
      * The console command description.
@@ -157,6 +158,13 @@ class SetupStores extends Command
 
         if ($this->option('coupon') !== null) {
             $settings['coupon'] = $this->option('coupon');
+        }
+
+        // A store that blocks a data centre connection is read through a
+        // residential proxy, so the provider holds the proxy of every store of
+        // the retailer.
+        if ($this->option('proxy') !== null) {
+            $settings['proxy_url'] = $this->option('proxy');
         }
 
         $instance = ScraperProviderInstance::query()->where('key', $type)->first();

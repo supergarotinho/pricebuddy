@@ -62,11 +62,19 @@ eighteen stores. It prints one line per provider and per store.
 | `--cep=01310-100` | Set the CEP of every store that uses one. Without it the CEP of the preset is used. |
 | `--city=Salvador` | Set the city the shipping is calculated for. Only AliExpress uses it. |
 | `--coupon=CUPOM10` | Set the coupon of the stores that use one. |
+| `--proxy=http://host:port` | Set the HTTP proxy the requests of every provider go through, for example a residential proxy. |
 
 For example, to set up the stores with a different CEP:
 
 ```bash
 docker compose exec app php artisan buddy:setup-stores brazil --cep=90010-000
+```
+
+And to read the stores that block a data centre connection through a
+residential proxy:
+
+```bash
+docker compose exec app php artisan buddy:setup-stores brazil --proxy=http://177.30.57.244:5050
 ```
 
 ::: tip
