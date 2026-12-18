@@ -136,6 +136,7 @@ def register_routes(app, cache_dir, user_scripts_dir, screenshots_dir,
                 'user-agent': user_agent,
                 'locale': locale,
                 'timezone': timezone,
+                'proxy': proxy,
             }
             
             # Generate cache key
