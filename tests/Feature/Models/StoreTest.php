@@ -92,6 +92,20 @@ class StoreTest extends TestCase
         $this->assertEquals(['option1' => 'value1'], $store->scraper_options);
     }
 
+    public function test_scraper_options_keep_the_equal_sign_of_the_value()
+    {
+        $store = Store::factory()->create([
+            'settings' => [
+                'scraper_service_settings' => "extra-http-headers=Cookie:aep_usuc_f={\"site\":\"glo\"}\nproxy=http://user:pass@127.0.0.1:5050",
+            ],
+        ]);
+
+        $this->assertEquals([
+            'extra-http-headers' => 'Cookie:aep_usuc_f={"site":"glo"}',
+            'proxy' => 'http://user:pass@127.0.0.1:5050',
+        ], $store->scraper_options);
+    }
+
     public function test_ai_extraction_accessors_read_from_settings(): void
     {
         $store = Store::factory()->create([

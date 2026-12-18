@@ -124,45 +124,42 @@ return [
         ],
         'scrape_strategy' => [
             'title' => [
-                'value' => 'title',
-                'type' => 'json',
+                'value' => 'h1',
+                'type' => 'selector',
             ],
             'price' => [
-                'value' => 'price',
-                'type' => 'json',
+                'value' => '.price-box__saleInCents .saleInCents-value',
+                'type' => 'selector',
             ],
             'image' => [
-                'value' => 'image',
-                'type' => 'json',
+                'value' => 'meta[property=og:image]|content',
+                'type' => 'selector',
             ],
             'description' => [
-                'value' => 'description',
-                'type' => 'json',
+                'value' => 'meta[name=description]|content',
+                'type' => 'selector',
             ],
             'availability' => [
-                'value' => 'availability',
-                'type' => 'json',
+                'value' => '.buybox-item|productavailable',
+                'type' => 'selector',
                 'match' => [
-                    'in_stock' => ['type' => 'match', 'value' => 'in_stock'],
-                    'out_of_stock' => ['type' => 'match', 'value' => 'out_of_stock'],
+                    'in_stock' => ['type' => 'regex', 'value' => '(?i)^true$'],
+                    'out_of_stock' => ['type' => 'regex', 'value' => '(?i)^false$'],
                     'default' => 'out_of_stock',
                 ],
             ],
-            'shipping' => [
-                'value' => 'shipping.description',
-                'type' => 'json',
-            ],
         ],
         'settings' => [
-            'scraper_service' => 'vtex',
-            'scraper_service_settings' => "zip_code=01310-100",
+            'scraper_service' => 'api',
+            'scraper_service_settings' => "wait-until=domcontentloaded\nsleep=8000",
+            'missing_price_out_of_stock' => true,
             'test_url' => 'https://www.netshoes.com.br/p/chuteira-campo-mizuno-morelia-classic-unissex-2FU-8377-114',
             'locale_settings' => [
                 'locale' => 'pt_BR',
                 'currency' => 'BRL',
             ],
         ],
-        'notes' => 'A VTEX store: the price comes from the catalog API of the store and the cheapest seller wins. The price is the product price and the delivery cost of the CEP is in the shipping field.',
+        'notes' => 'A VTEX store whose catalog API is unavailable, so the page is read with the browser. The price is the cash price, the one the store labels as "no Pix", and not the price of the card. The stock is the availability of the buy box of the product. A product that is not available has no price, and a missing price means out of stock, so the URL of a product that is unavailable can still be added.',
     ],
     [
         'name' => 'Magazine Luiza',
@@ -776,45 +773,37 @@ return [
         ],
         'scrape_strategy' => [
             'title' => [
-                'value' => 'title',
-                'type' => 'json',
+                'value' => 'h1[data-pl=product-title]',
+                'type' => 'selector',
             ],
             'price' => [
-                'value' => 'price',
-                'type' => 'json',
+                'value' => '[class*=price-default--current--]',
+                'type' => 'selector',
             ],
             'image' => [
-                'value' => 'image',
-                'type' => 'json',
+                'value' => 'meta[property=og:image]|content',
+                'type' => 'selector',
             ],
             'description' => [
-                'value' => 'description',
-                'type' => 'json',
+                'value' => 'meta[name=description]|content',
+                'type' => 'selector',
             ],
             'availability' => [
-                'value' => 'availability',
-                'type' => 'json',
-                'match' => [
-                    'in_stock' => ['type' => 'match', 'value' => 'in_stock'],
-                    'out_of_stock' => ['type' => 'match', 'value' => 'out_of_stock'],
-                    'default' => 'out_of_stock',
-                ],
-            ],
-            'shipping' => [
-                'value' => 'shipping.description',
-                'type' => 'json',
+                'value' => null,
+                'type' => 'schema_org',
             ],
         ],
         'settings' => [
-            'scraper_service' => 'aliexpress',
-            'scraper_service_settings' => "zip_code=40040-090\ncity=Salvador",
+            'scraper_service' => 'api',
+            'scraper_service_settings' => "wait-until=domcontentloaded\nsleep=8000",
             'test_url' => 'https://pt.aliexpress.com/item/1005008187017898.html',
             'locale_settings' => [
                 'locale' => 'pt_BR',
                 'currency' => 'BRL',
             ],
         ],
-        'notes' => 'The price comes from the data of the product page: it is the price of the product itself, and not the price of a first order, and the tax of the import is added to it when the product does not come from Brazil, so the price that is monitored is the total price of the item. The shipping of the item is in the shipping field.',
+        'cookies' => 'aep_usuc_f={"site":"glo","c_tp":"BRL","region":"BA","b_locale":"pt_BR","continent":"SA","country":"br","city":"Salvador"}',
+        'notes' => 'A marketplace: the page of the product is built by JavaScript, so it is read with the browser scraper. The price that is monitored is the price of the product, the one the page shows in the block of the price, and not the price of a first order. The cookie of the store says that the buyer is in Brazil, in Salvador, so the page answers in reais. The tax of the import and the shipping of the destination are in their own blocks of the page, which the site only shows when the cookie of the destination is sent and the page is opened by a browser.',
     ],
 ];
 

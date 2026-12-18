@@ -193,6 +193,132 @@ class BrazilStoreStrategyTest extends TestCase
         $this->assertSame(StockStatus::InStock, StockStatus::resolveAvailability($value, $slot));
     }
 
+    public function test_it_reads_the_cash_price_of_netshoes(): void
+    {
+        $store = $this->store('netshoes-br');
+        $slot = $store->scrape_strategy->price;
+
+        $this->assertNotNull($slot);
+
+        $value = StrategyExtractor::extract(
+            (new WebScraperFake)->setBody($this->netshoesPage()),
+            $slot,
+            'price'
+        );
+
+        $this->assertSame('R$ 313,49', $value);
+        $this->assertSame(313.49, CurrencyHelper::toFloat($value, 'pt_BR', 'BRL'));
+    }
+
+    public function test_it_reads_the_stock_of_netshoes(): void
+    {
+        $store = $this->store('netshoes-br');
+        $slot = $store->scrape_strategy->availability;
+
+        $this->assertNotNull($slot);
+
+        $value = StrategyExtractor::extract(
+            (new WebScraperFake)->setBody($this->netshoesPage()),
+            $slot,
+            'availability'
+        );
+
+        $this->assertSame('true', $value);
+        $this->assertSame(StockStatus::InStock, StockStatus::resolveAvailability($value, $slot));
+
+        $out = StrategyExtractor::extract(
+            (new WebScraperFake)->setBody(str_replace('productavailable="true"', 'productavailable="false"', $this->netshoesPage())),
+            $slot,
+            'availability'
+        );
+
+        $this->assertSame(StockStatus::OutOfStock, StockStatus::resolveAvailability($out, $slot));
+    }
+
+    public function test_it_reads_the_name_and_the_image_of_netshoes(): void
+    {
+        $store = $this->store('netshoes-br');
+
+        $title = StrategyExtractor::extract(
+            (new WebScraperFake)->setBody($this->netshoesPage()),
+            $store->scrape_strategy->title,
+            'title'
+        );
+
+        $image = StrategyExtractor::extract(
+            (new WebScraperFake)->setBody($this->netshoesPage()),
+            $store->scrape_strategy->image,
+            'image'
+        );
+
+        $this->assertSame('Camisa Bahia III 26/27 s/n Torcedor Puma Masculina - Azul Claro', $title);
+        $this->assertStringContainsString('static.netshoes.com.br', (string) $image);
+    }
+
+    public function test_it_reads_the_price_of_aliexpress_from_the_rendered_page(): void
+    {
+        $store = $this->store('aliexpress-br');
+        $slot = $store->scrape_strategy->price;
+
+        $this->assertNotNull($slot);
+        $this->assertSame(ScraperStrategyType::Selector, $slot->type);
+
+        $value = StrategyExtractor::extract(
+            (new WebScraperFake)->setBody($this->aliexpressPage()),
+            $slot,
+            'price'
+        );
+
+        $this->assertSame('R\$139,60', $value);
+        $this->assertSame(139.6, CurrencyHelper::toFloat($value, 'pt_BR', 'BRL'));
+    }
+
+    public function test_it_reads_the_name_and_the_image_of_aliexpress(): void
+    {
+        $store = $this->store('aliexpress-br');
+
+        $title = StrategyExtractor::extract(
+            (new WebScraperFake)->setBody($this->aliexpressPage()),
+            $store->scrape_strategy->title,
+            'title'
+        );
+
+        $image = StrategyExtractor::extract(
+            (new WebScraperFake)->setBody($this->aliexpressPage()),
+            $store->scrape_strategy->image,
+            'image'
+        );
+
+        $this->assertSame('Gabinete Gamer Aquário M-ATX Preto G-Fire USB tipo C - Vidro, Sem Fonte/Fans, CG300B', $title);
+        $this->assertStringContainsString('ae-pic-a1.aliexpress-media.com', (string) $image);
+    }
+
+    public function test_it_reads_the_stock_of_aliexpress_from_the_schema_of_the_page(): void
+    {
+        $store = $this->store('aliexpress-br');
+        $slot = $store->scrape_strategy->availability;
+
+        $this->assertNotNull($slot);
+        $this->assertSame(ScraperStrategyType::SchemaOrg, $slot->type);
+
+        $value = StrategyExtractor::extract(
+            (new WebScraperFake)->setBody($this->aliexpressPage()),
+            $slot,
+            'availability'
+        );
+
+        $this->assertSame(StockStatus::InStock, StockStatus::resolveAvailability($value, $slot));
+    }
+
+    public function test_aliexpress_is_read_from_the_page_and_says_where_the_buyer_is(): void
+    {
+        $store = $this->store('aliexpress-br');
+
+        $this->assertSame('api', $store->scraper_service);
+        $this->assertStringContainsString('aep_usuc_f', (string) $store->cookies);
+        $this->assertStringContainsString('Salvador', (string) $store->cookies);
+    }
+
     protected function store(string $slug): Store
     {
         return Store::query()->where('slug', $slug)->firstOrFail();
@@ -283,6 +409,45 @@ HTML;
     }
 
     /**
+     * The block of the price of a product of the Netshoes, with the price of
+     * another product of the search box before it.
+     */
+    protected function netshoesPage(): string
+    {
+        return <<<'HTML'
+<!doctype html>
+<html lang="pt-BR" class="product-page">
+  <head>
+    <title>Camisa Bahia III 26/27 s/n Torcedor Puma Masculina - Azul Claro | Netshoes</title>
+    <meta property="og:image" content="https://static.netshoes.com.br/produtos/camisa-bahia-iii-2627-sn-torcedor-puma-masculina/62/PI3-772K-162/PI3-772K-162_default.jpg"/>
+    <meta name="description" content="Compre Camisa Bahia III 26/27 s/n Torcedor Puma Masculina - Azul Claro"/>
+  </head>
+  <body>
+    <div class="suggest__product">
+      <p class="suggest__product__price"> R$ 999,99 </p>
+    </div>
+    <h1>Camisa Bahia III 26/27 s/n Torcedor Puma Masculina - Azul Claro</h1>
+    <div class="buybox-item selectable desktop" productavailable="true">
+      <div class="buybox-item__content__price">
+        <div class="price ">
+          <div aria-label="A partir de R$ 313,49" class="price-box">
+            <div class="price-box__saleInCents">
+              <span class="saleInCents-value"> R$ 313,49 </span>
+              <span class="discount-payment-benefit"> no Pix </span>
+            </div>
+          </div>
+        </div>
+        <div class="payment-method">
+          <p><span>ou R$ 329,99 em até 4x sem juros</span></p>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
+HTML;
+    }
+
+    /**
      * The block of the price of a product of the Pichau.
      */
     protected function pichauPage(): string
@@ -310,6 +475,37 @@ HTML;
     <div class="MuiBox-root mui-s1fvsl-section">
       <div class="mui-7ie9un-price_total">R$&nbsp;2.588,22</div>
     </div>
+  </body>
+</html>
+HTML;
+    }
+
+    /**
+     * The block of the price of a product of the AliExpress, the way the
+     * rendered page shows it: the price before the discount, the price of the
+     * product and the note of the product that is already in Brazil.
+     */
+    protected function aliexpressPage(): string
+    {
+        return <<<'HTML'
+<!doctype html>
+<html lang="pt">
+  <head>
+    <meta property="og:image" content="https://ae-pic-a1.aliexpress-media.com/kf/Ac7f228b852064999a14f82ad43a29946H.jpeg"/>
+    <meta name="description" content="Compre Gabinete Gamer Aquario M-ATX Preto G-Fire USB tipo C no Aliexpress por 139,60"/>
+    <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"Product","name":"Gabinete Gamer Aquário M-ATX Preto G-Fire USB tipo C - Vidro, Sem Fonte/Fans, CG300B","brand":{"@type":"Brand","name":"G-FIRE"},"offers":{"@type":"Offer","availability":"https://schema.org/InStock","url":"https://pt.aliexpress.com/item/1005009898812795.html","priceCurrency":"BRL","price":"139.60"}}
+    </script>
+  </head>
+  <body>
+    <h1 data-pl="product-title" data-tticheck="true">Gabinete Gamer Aquário M-ATX Preto G-Fire USB tipo C - Vidro, Sem Fonte/Fans, CG300B</h1>
+    <div class="price-default--wrap--uwQneeq">
+      <div class="price-default--defaultPriceWrap--KDy9nWP">
+        <span class="price-default--original--CWcHOit" style="color: rgb(90, 90, 90);">R\$179,60</span>
+        <span class="price-default--current--F8OlYIo" style="color: rgb(235, 40, 31);">R\$139,60</span>
+      </div>
+    </div>
+    <div class="vat-installment--wrap--MyYzjZo"><span class="vat-installment--item--Fgco36c">Produto ja no Brasil</span></div>
   </body>
 </html>
 HTML;

@@ -77,6 +77,34 @@ class AliExpressProviderTest extends TestCase
         $this->assertSame('https://ae01.alicdn.com/kf/fone.jpg', $product['image']);
     }
 
+    public function test_it_reads_the_price_of_the_schema_of_the_page_when_the_data_has_no_price(): void
+    {
+        $html = '<html><head><script type="application/ld+json">'
+            .json_encode([
+                '@context' => 'https://schema.org',
+                '@type' => 'Product',
+                'name' => 'Mochila de malha com cordão',
+                'image' => ['https://ae01.alicdn.com/kf/mochila.jpg'],
+                'offers' => [
+                    '@type' => 'Offer',
+                    'priceCurrency' => 'BRL',
+                    'price' => '41.27',
+                    'availability' => 'https://schema.org/InStock',
+                ],
+            ], JSON_UNESCAPED_UNICODE)
+            .'</script></head><body><script>window._d_c_.DCData = {};</script></body></html>';
+
+        $this->fake($html);
+
+        $product = $this->provider()->fetchProduct(self::URL);
+
+        $this->assertNotNull($product);
+        $this->assertSame(41.27, $product['price']);
+        $this->assertSame('Mochila de malha com cordão', $product['title']);
+        $this->assertSame('in_stock', $product['availability']);
+        $this->assertSame('https://ae01.alicdn.com/kf/mochila.jpg', $product['image']);
+    }
+
     public function test_the_price_of_a_first_order_is_not_used(): void
     {
         $this->fake($this->page(['newUserPrice' => '30.00']));

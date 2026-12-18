@@ -45,7 +45,12 @@ services:
             start_period: 1m
 
     scraper:
-        image: jez500/seleniumbase-scrapper:latest
+        # The image of the project does not read the proxy, the cookie and the
+        # header of the request, so the browser of the image of this folder is
+        # used. Build it with "docker compose build scraper".
+        build:
+            context: ./docker/scraper
+        image: pricebuddy/seleniumbase-scrapper:latest
         networks:
             - default
         ports:

@@ -93,13 +93,18 @@ class AliExpressProvider extends StoreApiProvider
             return null;
         }
 
-        $data = $this->pageData($html);
-
-        if ($data === null) {
-            return null;
-        }
+        $data = $this->pageData($html) ?? [];
 
         $price = $this->price($data);
+
+        // The page of AliExpress is rendered by JavaScript, so the data of the
+        // page does not always carry the price. The Schema.org data of the
+        // page carries it when the server writes it.
+        $schema = $price <= 0 ? $this->jsonLdProduct($html) : null;
+
+        if ($schema !== null) {
+            $price = $this->schemaPrice($schema);
+        }
 
         if ($price <= 0) {
             return null;
@@ -109,13 +114,13 @@ class AliExpressProvider extends StoreApiProvider
         $shipping = $this->shipping($data);
 
         return [
-            'title' => $this->title($data),
+            'title' => $this->title($data) ?? (is_array($schema) ? data_get($schema, 'name') : null),
             'description' => $this->productDescription($data),
             'price' => round($price + $tax + $shipping['cost'], 2),
             'product_price' => $price,
             'currency' => 'BRL',
-            'availability' => $this->available($data) ? 'in_stock' : 'out_of_stock',
-            'image' => $this->image($data),
+            'availability' => $this->available($data, is_array($schema) ? $schema : null) ? 'in_stock' : 'out_of_stock',
+            'image' => $this->image($data) ?? (is_array($schema) ? data_get($schema, 'image.0') : null),
             'shipping' => $shipping,
             'tax' => $tax,
             'tax_applied' => $tax > 0,
@@ -290,6 +295,71 @@ class AliExpressProvider extends StoreApiProvider
     }
 
     /**
+     * The Product of the Schema.org data of the page.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function jsonLdProduct(string $html): ?array
+    {
+        preg_match_all('~<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>~is', $html, $matches);
+
+        foreach ($matches[1] as $block) {
+            $data = json_decode(trim($block), true);
+
+            if (! is_array($data)) {
+                continue;
+            }
+
+            $nodes = isset($data['@graph']) && is_array($data['@graph']) ? $data['@graph'] : [$data];
+
+            foreach ($nodes as $node) {
+                if (! is_array($node)) {
+                    continue;
+                }
+
+                $types = array_map(fn (mixed $type): string => strtolower((string) $type), (array) data_get($node, '@type'));
+
+                if (in_array('product', $types, true)) {
+                    return $node;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The price of the product of the Schema.org data.
+     *
+     * @param  array<string, mixed>  $schema
+     */
+    protected function schemaPrice(array $schema): float
+    {
+        $value = data_get($schema, 'offers.lowPrice')
+            ?? data_get($schema, 'offers.price')
+            ?? data_get($schema, 'offers.0.price')
+            ?? data_get($schema, 'offers.priceSpecification.price');
+
+        return is_numeric($value) ? (float) $value : 0.0;
+    }
+
+    /**
+     * Whether the product of the Schema.org data can be bought.
+     *
+     * @param  array<string, mixed>  $schema
+     */
+    protected function schemaAvailable(array $schema): bool
+    {
+        $value = data_get($schema, 'offers.availability');
+
+        if (! is_string($value) || $value === '') {
+            return true;
+        }
+
+        return ! str_contains(strtolower($value), 'outofstock');
+    }
+
+    /**
      * The image of the product.
      *
      * @param  array<string, mixed>  $data
@@ -312,7 +382,7 @@ class AliExpressProvider extends StoreApiProvider
      *
      * @param  array<string, mixed>  $data
      */
-    protected function available(array $data): bool
+    protected function available(array $data, ?array $schema = null): bool
     {
         $availability = $this->find($data, ['availability', 'stock']);
 
@@ -322,6 +392,10 @@ class AliExpressProvider extends StoreApiProvider
 
         if (is_numeric($availability)) {
             return (int) $availability > 0;
+        }
+
+        if ($schema !== null) {
+            return $this->schemaAvailable($schema);
         }
 
         return true;

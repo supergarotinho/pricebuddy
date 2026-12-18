@@ -203,6 +203,25 @@ class SetupStores extends Command
         $options = $this->applyOption($options, 'city', $this->option('city'));
         $options = $this->applyOption($options, 'coupon', $this->option('coupon'));
 
+        $proxy = $this->option('proxy');
+
+        if ($proxy !== null && $proxy !== '') {
+            $service = (string) data_get($storeData, 'settings.scraper_service', '');
+
+            // The browser of the "api" service takes the proxy as its own
+            // option, and a provider that reads an API of a store reads the
+            // proxy itself.
+            $key = match ($service) {
+                ScraperService::Api->value => 'proxy',
+                ScraperService::Http->value => null,
+                default => 'proxy_url',
+            };
+
+            if ($key !== null) {
+                $options = $this->applyOption($options, $key, $proxy);
+            }
+        }
+
         data_set($storeData, 'settings.scraper_service_settings', $options);
 
         return $storeData;

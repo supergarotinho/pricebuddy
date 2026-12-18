@@ -22,9 +22,9 @@ reais (`BRL`) and the `pt_BR` locale:
 | Aeroluz | aeroluz.com.br | Browser (API) | No |
 | Lojas Renner | lojasrenner.com.br | HTTP | No |
 | Shopee BR | shopee.com.br | `shopee` provider | Yes |
-| AliExpress BR | aliexpress.com | `aliexpress` provider | No |
+| AliExpress BR | aliexpress.com | Browser (API) | No |
 
-Six of the stores publish a product API, so their price comes from the API
+Five of the stores publish a product API, so their price comes from the API
 instead of the page. Six scraper providers read those APIs:
 
 | Provider | Kind | What it reads |
@@ -231,11 +231,15 @@ comes from abroad pays the tax of the import and a product that is sold in
 Brazil does not. The price of the product alone is kept in the
 `product_price` field, and the shipping is in the `shipping` field.
 
-**AliExpress** reads the data that the product page carries. The price that is
-followed is the price of the product itself and **not** the price of a first
-order, and the tax of the import is added to it when the product does not come
-from Brazil, so the monitored price is the total price of the item. The
-shipping of the item is in the `shipping` field.
+**AliExpress** is read from the page that the browser renders, because the
+page of a product is built by JavaScript: the HTML that arrives without the
+browser has no price in it at all. The price that is followed is the price of
+the product itself and **not** the price of a first order. The store keeps the
+cookie of the destination (`aep_usuc_f`) with the country, the currency and the
+city, so the page answers in reais and for the city of the store. The tax of
+the import and the shipping of the destination are in their own blocks of the
+page, which the site only shows when the cookie of the destination is sent and
+the page is opened by a browser.
 
 ## Check the selector of a store read from the page
 
@@ -268,6 +272,8 @@ The stores that read the price of the page do it this way:
 | Aeroluz | `.product-section .price-wrapper .pix-and-slip span` (the cash price) | The quantity of the cart button (`data-available-quantity`) |
 | Pichau | `[class*="price_vista-extraSpacePriceVista"]` (the cash price) | The Schema.org data of the page |
 | Glacon | The Schema.org data of the page (the cash price) | `.stock` |
+| Netshoes | `.price-box__saleInCents .saleInCents-value` (the price with Pix) | `.buybox-item` (`productavailable`) |
+| AliExpress | `[class*=price-default--current--]` (the price of the product) | The Schema.org data of the page |
 | Livestore Online | `.js-payment-discount-price-product` (the price with Pix) | The Schema.org data of the page |
 
 > A page of a store shows the price of other products as well, so a selector
@@ -313,8 +319,30 @@ The stores that are read from the page instead of an API use the
 through a proxy that an admin configures in the settings.
 
 ::: warning
-The stores that need a browser, such as Aeroluz, cannot use a proxy: the
-browser runs in the scraper container.
+The stores that need a browser read their page in the scraper container, and
+the image of the project ignores a proxy, a cookie and an extra header: the
+endpoint parses those parameters and never gives them to the browser. The
+project ships an image of its own in `docker/scraper` that does, so build it
+before you rely on a proxy for a store that is read with a browser:
+
+```bash
+docker compose build scraper
+docker compose up -d
+```
+
+The proxy of a browser is an HTTP proxy that speaks the `CONNECT` method, the
+same one every browser uses for `https`. It is set on the store, under
+**Provider options**, as `proxy=http://host:port`, or on every store at once
+with the setup command:
+
+```bash
+php artisan buddy:setup-stores brazil --update --proxy=http://host:port
+```
+
+::: tip
+The browser of the container also takes the cookie of the store and the extra
+headers, so a store that shows its price for the destination of the buyer, such
+as AliExpress, answers with the price of that destination.
 :::
 
 ## Test the stores

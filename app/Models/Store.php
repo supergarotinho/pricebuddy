@@ -346,9 +346,12 @@ class Store extends Model
                 return collect(explode(PHP_EOL, data_get($this->settings, 'scraper_service_settings', '')))
                     ->filter(fn ($option) => ! empty($option) && Str::contains($option, '='))
                     ->mapWithKeys(function ($option) {
-                        $parts = explode('=', $option);
+                        // Only the first equal sign separates the key from the value,
+                        // so a value that has one keeps it: a cookie of the store, a
+                        // header of the browser and a proxy with a password.
+                        $parts = explode('=', $option, 2);
 
-                        return [data_get($parts, 0) => data_get($parts, 1)];
+                        return [data_get($parts, 0) => data_get($parts, 1, '')];
                     })
                     ->toArray();
             }
