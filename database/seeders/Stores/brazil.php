@@ -151,7 +151,11 @@ return [
         ],
         'settings' => [
             'scraper_service' => 'api',
-            'scraper_service_settings' => "wait-until=domcontentloaded\nsleep=8000",
+            // The edge of the store answers a browser of Linux with "Access
+            // Denied", and answers a browser of Windows with the page, so the
+            // browser says it is a Windows one. The browser of the image of the
+            // project ignores this option: build the image of docker/scraper.
+            'scraper_service_settings' => "wait-until=domcontentloaded\nsleep=8000\nuser-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
             'missing_price_out_of_stock' => true,
             'test_url' => 'https://www.netshoes.com.br/p/chuteira-campo-mizuno-morelia-classic-unissex-2FU-8377-114',
             'locale_settings' => [
@@ -159,7 +163,7 @@ return [
                 'currency' => 'BRL',
             ],
         ],
-        'notes' => 'A VTEX store whose catalog API is unavailable, so the page is read with the browser. The price is the cash price, the one the store labels as "no Pix", and not the price of the card. The stock is the availability of the buy box of the product. A product that is not available has no price, and a missing price means out of stock, so the URL of a product that is unavailable can still be added.',
+        'notes' => 'A VTEX store whose catalog API is unavailable, so the page is read with the browser. The price is the cash price, the one the store labels as "no Pix", and not the price of the card. The stock is the availability of the buy box of the product. A product that is not available has no price, and a missing price means out of stock, so the URL of a product that is unavailable can still be added. The browser of the store says it is a Windows one, because the edge of the store answers a Linux browser with a block page.',
     ],
     [
         'name' => 'Magazine Luiza',
@@ -761,7 +765,7 @@ return [
                 'currency' => 'BRL',
             ],
         ],
-        'notes' => 'The price comes from the API of Shopee: the cheapest variation of the product is compared, and the tax of the import and the shipping of the CEP are added to it, so the price that is monitored is the total price of the item for the CEP of the store. A product that comes from abroad pays the tax of the import, and a product that is sold in Brazil does not. Change the CEP in the scraper service settings of the store.',
+        'notes' => 'The price comes from the API of Shopee: the cheapest variation of the product is compared, and the tax of the import and the shipping of the CEP are added to it, so the price that is monitored is the total price of the item for the CEP of the store. A product that comes from abroad pays the tax of the import, and a product that is sold in Brazil does not. Change the CEP in the scraper service settings of the store. Shopee answers a request without the session of a buyer with the error 90309999, so the cookies of a session of the browser (the cookies of the store) are sent with the request: paste them in the field "Cookies" of the store.',
     ],
     [
         'name' => 'AliExpress BR',
@@ -773,29 +777,38 @@ return [
         ],
         'scrape_strategy' => [
             'title' => [
-                'value' => 'h1[data-pl=product-title]',
-                'type' => 'selector',
+                'value' => 'title',
+                'type' => 'json',
             ],
             'price' => [
-                'value' => '[class*=price-default--current--]',
-                'type' => 'selector',
+                'value' => 'price',
+                'type' => 'json',
             ],
             'image' => [
-                'value' => 'meta[property=og:image]|content',
-                'type' => 'selector',
+                'value' => 'image',
+                'type' => 'json',
             ],
             'description' => [
-                'value' => 'meta[name=description]|content',
-                'type' => 'selector',
+                'value' => 'description',
+                'type' => 'json',
             ],
             'availability' => [
-                'value' => null,
-                'type' => 'schema_org',
+                'value' => 'availability',
+                'type' => 'json',
+                'match' => [
+                    'in_stock' => ['type' => 'match', 'value' => 'in_stock'],
+                    'out_of_stock' => ['type' => 'match', 'value' => 'out_of_stock'],
+                    'default' => 'out_of_stock',
+                ],
+            ],
+            'shipping' => [
+                'value' => 'shipping.description',
+                'type' => 'json',
             ],
         ],
         'settings' => [
-            'scraper_service' => 'api',
-            'scraper_service_settings' => "wait-until=domcontentloaded\nsleep=8000",
+            'scraper_service' => 'aliexpress',
+            'scraper_service_settings' => "zip_code=40040-090\ncity=Salvador",
             'test_url' => 'https://pt.aliexpress.com/item/1005008187017898.html',
             'locale_settings' => [
                 'locale' => 'pt_BR',
@@ -803,7 +816,7 @@ return [
             ],
         ],
         'cookies' => 'aep_usuc_f={"site":"glo","c_tp":"BRL","region":"BA","b_locale":"pt_BR","continent":"SA","country":"br","city":"Salvador"}',
-        'notes' => 'A marketplace: the page of the product is built by JavaScript, so it is read with the browser scraper. The price that is monitored is the price of the product, the one the page shows in the block of the price, and not the price of a first order. The cookie of the store says that the buyer is in Brazil, in Salvador, so the page answers in reais. The tax of the import and the shipping of the destination are in their own blocks of the page, which the site only shows when the cookie of the destination is sent and the page is opened by a browser.',
+        'notes' => 'A marketplace: the page of the product is built by JavaScript, so the provider reads the page the browser of the scraper service renders, with the cookie of the store, which says that the buyer is in Brazil, in Salvador. The price that is monitored is the total of the item for that destination: the price of the product itself (and not the price of a first order) plus the tax of the import (a product that is already in Brazil pays none) plus the shipping of the destination. The price of the product alone is in the product_price field, the shipping in the shipping field and the tax in the tax field. The browser of the image of the project ignores the cookie: build the image of docker/scraper.',
     ],
 ];
 

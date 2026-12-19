@@ -2,16 +2,27 @@
 
 namespace App\Services\Scrapers\Providers\Presets;
 
+use App\Enums\ScraperService;
+use App\Services\Helpers\CurrencyHelper;
 use App\Services\Scrapers\Providers\StoreApiProvider;
 use Illuminate\Support\Facades\Http;
+use Jez500\WebScraperForLaravel\Facades\WebScraper;
+use Jez500\WebScraperForLaravel\WebScraperApi;
+use Symfony\Component\DomCrawler\Crawler;
 
 /**
- * AliExpress through the data of its product page.
+ * AliExpress through the page of the product.
  *
- * The page of a product carries the data of the product, with the price of
- * the product and the tax of the import. The price that is followed is the
- * price of the product itself, and not the price of a first order, and the
- * tax is added to it when the product does not come from Brazil.
+ * The page of a product is built by JavaScript, so the browser of the scraper
+ * service reads it: the price, the shipping of the destination and the tax of
+ * the import are only in the page the browser renders. The price that is
+ * followed is the price of the product itself, and not the price of a first
+ * order, and the tax and the shipping are added to it.
+ *
+ * The cookie of the store says where the buyer is, so the page answers with
+ * the price in reais and with the shipping of that destination. A plain
+ * request is the fallback for a setup without the browser: it reads the data
+ * the page carries without the browser.
  */
 class AliExpressProvider extends StoreApiProvider
 {
@@ -87,22 +98,26 @@ class AliExpressProvider extends StoreApiProvider
             return null;
         }
 
-        $html = $this->fetch($url);
+        // The page the browser renders carries the price, the shipping of the
+        // destination and the tax. The page of a plain request is the fallback.
+        $html = $this->renderedPage($url) ?? $this->fetch($url);
 
         if ($html === null) {
             return null;
         }
 
         $data = $this->pageData($html) ?? [];
+        $schema = $this->jsonLdProduct($html);
 
-        $price = $this->price($data);
+        $price = $this->domPrice($html);
 
-        // The page of AliExpress is rendered by JavaScript, so the data of the
-        // page does not always carry the price. The Schema.org data of the
-        // page carries it when the server writes it.
-        $schema = $price <= 0 ? $this->jsonLdProduct($html) : null;
+        if ($price <= 0) {
+            $price = $this->price($data);
+        }
 
-        if ($schema !== null) {
+        // The data of the page does not always carry the price. The Schema.org
+        // data of the page carries it when the server writes it.
+        if ($price <= 0 && $schema !== null) {
             $price = $this->schemaPrice($schema);
         }
 
@@ -110,23 +125,187 @@ class AliExpressProvider extends StoreApiProvider
             return null;
         }
 
-        $tax = $this->tax($data);
-        $shipping = $this->shipping($data);
+        $tax = $this->domTax($html);
+
+        if ($tax <= 0) {
+            $tax = $this->tax($data);
+        }
+
+        $shipping = $this->domShipping($html);
+
+        if ($shipping['description'] === null) {
+            $shipping = $this->shipping($data);
+        }
 
         return [
-            'title' => $this->title($data) ?? (is_array($schema) ? data_get($schema, 'name') : null),
-            'description' => $this->productDescription($data),
+            'title' => $this->domText($html, 'h1[data-pl=product-title]')
+                ?? $this->title($data)
+                ?? (is_array($schema) ? data_get($schema, 'name') : null),
+            'description' => $this->productDescription($data) ?? $this->domAttribute($html, 'meta[name="description"]', 'content'),
             'price' => round($price + $tax + $shipping['cost'], 2),
             'product_price' => $price,
             'currency' => 'BRL',
             'availability' => $this->available($data, is_array($schema) ? $schema : null) ? 'in_stock' : 'out_of_stock',
-            'image' => $this->image($data) ?? (is_array($schema) ? data_get($schema, 'image.0') : null),
+            'image' => $this->domAttribute($html, 'meta[property="og:image"]', 'content')
+                ?? $this->image($data)
+                ?? (is_array($schema) ? data_get($schema, 'image.0') : null),
             'shipping' => $shipping,
             'tax' => $tax,
             'tax_applied' => $tax > 0,
             'item_id' => $itemId,
             'zip_code' => $this->zipCode(),
         ];
+    }
+
+    /**
+     * The page of the product as the browser of the scraper service renders it.
+     *
+     * The page of AliExpress is built by JavaScript, and the shipping and the
+     * tax of the destination only exist after it runs, so the browser reads it
+     * with the cookie of the store.
+     */
+    protected function renderedPage(string $url): ?string
+    {
+        try {
+            $scraper = WebScraper::make(ScraperService::Api->value)
+                ->setConnectTimeout(30)
+                ->setRequestTimeout(120);
+
+            if ($scraper instanceof WebScraperApi) {
+                $scraper->setScraperApiBaseUrl(
+                    config('price_buddy.scraper_api_url', 'http://scraper:3000')
+                );
+            }
+
+            // from() answers with a copy of the scraper that knows the URL.
+            $scraper = $scraper->from($url)
+                ->setUseCache(false)
+                ->setOptions($this->browserOptions());
+
+            if ($this->cookies() !== '') {
+                $scraper->setCookies($this->cookies());
+            }
+
+            $scraper->get();
+
+            $body = $scraper->getBody();
+
+            return is_string($body) && $body !== '' ? $body : null;
+        } catch (\Throwable $e) {
+            logger()->warning('AliExpress browser request failed', ['url' => $url, 'error' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /**
+     * The options of the browser: the time the page takes to render and the
+     * proxy of the store.
+     *
+     * @return array<string, mixed>
+     */
+    protected function browserOptions(): array
+    {
+        $options = [
+            'wait-until' => 'domcontentloaded',
+            'sleep' => 8000,
+        ];
+
+        $proxy = $this->proxyUrl();
+
+        if ($proxy !== null) {
+            $options['proxy'] = $proxy;
+        }
+
+        return $options;
+    }
+
+    /**
+     * The text of the first element of the page that a selector matches.
+     */
+    protected function domText(string $html, string $selector): ?string
+    {
+        try {
+            $node = (new Crawler($html))->filter($selector)->first();
+
+            return $node->count() ? trim($node->text()) : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * An attribute of the first element of the page that a selector matches.
+     */
+    protected function domAttribute(string $html, string $selector, string $attribute): ?string
+    {
+        try {
+            $node = (new Crawler($html))->filter($selector)->first();
+
+            return $node->count() ? $node->attr($attribute) : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * The price of the product in the page the browser renders.
+     *
+     * The block of the price holds the price of the product, and the price
+     * before the discount is in a block of its own.
+     */
+    protected function domPrice(string $html): float
+    {
+        return $this->money($this->domText($html, '[class*="price-default--current--"]'));
+    }
+
+    /**
+     * The shipping of the destination in the page the browser renders.
+     *
+     * The page says "Frete: R$ 47,70" when the shipping is paid and "Frete
+     * grátis" when it is not.
+     *
+     * @return array{cost: float, description: ?string, delivery_days: ?int}
+     */
+    protected function domShipping(string $html): array
+    {
+        $text = $this->domText($html, '.dynamic-shipping .dynamic-shipping-titleLayout');
+
+        if ($text === null) {
+            return ['cost' => 0.0, 'description' => null, 'delivery_days' => null];
+        }
+
+        $free = preg_match('/gr[aá]tis|free/i', $text) === 1;
+
+        return [
+            'cost' => $free ? 0.0 : $this->money($text),
+            'description' => $text,
+            'delivery_days' => null,
+        ];
+    }
+
+    /**
+     * The tax of the import in the page the browser renders.
+     *
+     * The page says "Compra internacional, R$ 10,41+ em impostos estimados."
+     * when the product comes from abroad, and "Produto já no Brasil" when it
+     * does not pay the tax.
+     */
+    protected function domTax(string $html): float
+    {
+        return $this->money($this->domText($html, '[class*="vat-installment--item--"]'));
+    }
+
+    /**
+     * The first value in reais of a text, or zero when it has none.
+     */
+    protected function money(?string $text): float
+    {
+        if ($text === null || preg_match('/R\$\s*([0-9][0-9.,]*)/u', $text, $matches) !== 1) {
+            return 0.0;
+        }
+
+        return (float) CurrencyHelper::toFloat($matches[1], 'pt_BR', 'BRL');
     }
 
     /**
@@ -479,6 +658,21 @@ class AliExpressProvider extends StoreApiProvider
     }
 
     /**
+     * The cookies of the request: the destination of the buyer and the cookies
+     * of the store, which say the destination the store is set to.
+     */
+    protected function requestCookies(): string
+    {
+        $cookies = [$this->destinationCookie()];
+
+        if ($this->cookies() !== '') {
+            $cookies[] = $this->cookies();
+        }
+
+        return implode('; ', $cookies);
+    }
+
+    /**
      * The state of the CEP of the store.
      *
      * The CEP of Brazil starts with the state, so the first digits of the CEP
@@ -548,7 +742,7 @@ class AliExpressProvider extends StoreApiProvider
             $response = Http::withHeaders([
                 'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
                 'Accept-Language' => 'pt-BR,pt;q=0.9',
-                'Cookie' => $this->destinationCookie(),
+                'Cookie' => $this->requestCookies(),
             ])
                 ->withOptions($this->requestOptions())
                 ->timeout(30)

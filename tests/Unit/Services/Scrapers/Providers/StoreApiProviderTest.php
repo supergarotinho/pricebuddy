@@ -24,6 +24,18 @@ class StoreApiProviderTest extends TestCase
         return $method->invoke($provider);
     }
 
+    public function test_the_cookies_of_the_store_reach_the_provider(): void
+    {
+        $provider = new ShopeeProvider;
+        $scraper = $provider->makeScraper();
+
+        $this->assertSame('', $provider->cookies());
+
+        $scraper->setCookies('SPC_F=abc; csrftoken=def');
+
+        $this->assertSame('SPC_F=abc; csrftoken=def', $provider->cookies());
+    }
+
     public function test_without_a_proxy_the_provider_talks_to_the_store_directly(): void
     {
         $provider = new ShopeeProvider;

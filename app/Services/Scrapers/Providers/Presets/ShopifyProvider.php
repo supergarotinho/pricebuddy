@@ -81,10 +81,15 @@ class ShopifyProvider extends StoreApiProvider
             return null;
         }
 
-        $product = $this->get($productUrl.'.js');
+        $product = $this->jsonProduct($productUrl.'.js');
 
         // The JSON of the store is rate limited, and a store can turn it off.
-        // The page of the product carries the same data, so it is the fallback.
+        // The other JSON of the product is the same data in another route, and
+        // the page of the product carries it as well, so they are the fallback.
+        if ($product === null) {
+            $product = $this->jsonProduct($productUrl.'.json');
+        }
+
         if ($product === null) {
             $product = $this->pageProduct($productUrl);
 
@@ -124,6 +129,27 @@ class ShopifyProvider extends StoreApiProvider
             'vendor' => data_get($product, 'vendor'),
             'product_id' => data_get($product, 'id'),
         ];
+    }
+
+    /**
+     * The product of a JSON route of the store.
+     *
+     * The ".js" route answers with the product itself and the ".json" route
+     * answers with the product inside a "product" key.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function jsonProduct(string $url): ?array
+    {
+        $data = $this->get($url);
+
+        if ($data === null) {
+            return null;
+        }
+
+        $product = data_get($data, 'product');
+
+        return is_array($product) ? $product : $data;
     }
 
     /**

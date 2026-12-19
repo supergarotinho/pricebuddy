@@ -163,4 +163,96 @@ class AliExpressProviderTest extends TestCase
 
         $this->assertNull($this->provider()->fetchProduct(self::URL));
     }
+
+    /**
+     * The page as the browser renders it: the block of the price, the block of
+     * the shipping of the destination and the block of the tax.
+     */
+    private function rendered(string $price, string $shipping, string $tax): string
+    {
+        return '<html><head>'
+            .'<meta property="og:image" content="https://ae-pic-a1.aliexpress-media.com/kf/gabinete.jpeg"/>'
+            .'<meta name="description" content="Compre Gabinete Gamer Aquário no AliExpress"/>'
+            .'</head><body>'
+            .'<h1 data-pl="product-title" data-tticheck="true">Gabinete Gamer Aquário M-ATX Preto G-Fire</h1>'
+            .'<div class="price-default--wrap--uwQneeq"><div class="price-default--defaultPriceWrap--KDy9nWP">'
+            .'<span class="price-default--original--CWcHOit">R$179,60</span>'
+            .'<span class="price-default--current--F8OlYIo" style="color: rgb(235, 40, 31);">'.$price.'</span>'
+            .'</div></div>'
+            .'<div class="shipping--content--ulA3urO"><div class="dynamic-shipping">'
+            .'<div class="dynamic-shipping-line dynamic-shipping-titleLayout">'
+            .'<span><span style="color: #191919;"><strong>'.$shipping.'</strong></span></span>'
+            .'&nbsp;<span>·</span>&nbsp;<span><span style="color: #191919;">Do Brasil</span></span>'
+            .'</div>'
+            .'<div class="dynamic-shipping-line dynamic-shipping-contentLayout">'
+            .'<span><strong>Entrega: 21 - 30 de Dez.</strong></span></div>'
+            .'</div></div>'
+            .'<div class="vat-installment--wrap--MyYzjZo "><span class="vat-installment--item--Fgco36c">'.$tax.'</span></div>'
+            .'</body></html>';
+    }
+
+    /**
+     * The page as the browser of the scraper service answers it.
+     */
+    private function fakeBrowser(string $html): void
+    {
+        Http::fake(['*' => Http::response(['fullContent' => $html])]);
+    }
+
+    public function test_it_reads_the_price_the_shipping_and_the_tax_of_the_rendered_page(): void
+    {
+        $this->fakeBrowser($this->rendered('R$139,60', 'Frete: R$47,70', 'Produto já no Brasil'));
+
+        $product = $this->provider()->fetchProduct(self::URL);
+
+        $this->assertNotNull($product);
+        $this->assertSame(139.6, $product['product_price']);
+        $this->assertSame(47.7, $product['shipping']['cost']);
+        $this->assertSame(0.0, $product['tax']);
+        $this->assertFalse($product['tax_applied']);
+        $this->assertSame(187.3, $product['price']);
+        $this->assertSame('Gabinete Gamer Aquário M-ATX Preto G-Fire', $product['title']);
+        $this->assertSame('https://ae-pic-a1.aliexpress-media.com/kf/gabinete.jpeg', $product['image']);
+    }
+
+    public function test_the_tax_of_an_international_product_is_added_to_the_price(): void
+    {
+        $this->fakeBrowser($this->rendered('R$40,97', 'Frete grátis', 'Compra internacional, R$10,41+ em impostos estimados.'));
+
+        $product = $this->provider()->fetchProduct(self::URL);
+
+        $this->assertNotNull($product);
+        $this->assertSame(40.97, $product['product_price']);
+        $this->assertSame(10.41, $product['tax']);
+        $this->assertSame(0.0, $product['shipping']['cost']);
+        $this->assertTrue($product['tax_applied']);
+        $this->assertSame(51.38, $product['price']);
+    }
+
+    public function test_the_shipping_of_the_rendered_page_wins_over_the_data_of_the_page(): void
+    {
+        $this->fakeBrowser($this->rendered('R$139,60', 'Frete: R$47,70', 'Produto já no Brasil'));
+
+        $product = $this->provider()->fetchProduct(self::URL);
+
+        $this->assertNotNull($product);
+        $this->assertStringContainsString('Frete: R$47,70', (string) $product['shipping']['description']);
+    }
+
+    public function test_the_cookies_of_the_store_are_sent_to_the_browser(): void
+    {
+        Http::fake(function (Request $request) {
+            $url = urldecode((string) $request->url());
+
+            $this->assertStringContainsString('Cookie:aep_usuc_f={"site":"glo"', $url);
+            $this->assertStringContainsString('"city":"Salvador"', $url);
+
+            return Http::response(['fullContent' => $this->rendered('R$139,60', 'Frete: R$47,70', 'Produto já no Brasil')]);
+        });
+
+        $provider = new AliExpressProvider;
+        $provider->withCookies('aep_usuc_f={"site":"glo","c_tp":"BRL","region":"BA","b_locale":"pt_BR","continent":"SA","country":"br","city":"Salvador"}');
+
+        $this->assertNotNull($provider->fetchProduct(self::URL));
+    }
 }

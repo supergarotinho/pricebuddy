@@ -346,12 +346,20 @@ class ShopeeProvider extends StoreApiProvider
     protected function get(string $path): ?array
     {
         try {
+            $headers = [
+                'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+                'Referer' => self::API.'/',
+                'Accept-Language' => 'pt-BR,pt;q=0.9',
+            ];
+
+            // Shopee only answers a request that carries the session of a
+            // buyer, so the cookies of the store are sent with the request.
+            if ($this->cookies() !== '') {
+                $headers['Cookie'] = $this->cookies();
+            }
+
             $response = Http::acceptJson()
-                ->withHeaders([
-                    'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-                    'Referer' => self::API.'/',
-                    'Accept-Language' => 'pt-BR,pt;q=0.9',
-                ])
+                ->withHeaders($headers)
                 ->withOptions($this->requestOptions())
                 ->timeout(25)
                 ->get(self::API.$path);

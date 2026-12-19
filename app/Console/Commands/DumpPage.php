@@ -69,6 +69,11 @@ class DumpPage extends Command
         $store = $this->store();
         $service = (string) ($this->option('service') ?: ($store?->scraper_service ?: ScraperService::Http->value));
 
+        // The store and the service are printed before the page is read, so a
+        // page that does not come back still says which service was used.
+        $this->components->twoColumnDetail('Store', $store?->slug ?? '-');
+        $this->components->twoColumnDetail('Store service', $service);
+
         if (! in_array($service, ScraperService::values(), true)) {
             // A store that reads its price from an API still has a page, and the
             // page is what tells which selector reads the price when the API of
@@ -109,6 +114,7 @@ class DumpPage extends Command
 
         $this->components->twoColumnDetail('Service', $service);
         $this->components->twoColumnDetail('Size', strlen($body).' bytes');
+        $this->components->twoColumnDetail('Cookies', $store?->cookies ? 'yes' : 'no');
 
         $out = trim((string) $this->option('out'));
 

@@ -45,6 +45,18 @@ class StoreApiScraper extends AbstractWebScraper
         return $this;
     }
 
+    /**
+     * Take the cookies of the store, so the provider can send them.
+     */
+    public function setCookies(string $cookies): static
+    {
+        parent::setCookies($cookies);
+
+        $this->provider->withCookies($cookies);
+
+        return $this;
+    }
+
     public function get(): static
     {
         $this->body = '';

@@ -34,6 +34,11 @@ abstract class StoreApiProvider extends AbstractScraperProvider
     protected array $scrapeOptions = [];
 
     /**
+     * The cookies of the store of the scrape that is under way.
+     */
+    protected string $scrapeCookies = '';
+
+    /**
      * Take the store options of this scrape.
      *
      * The registry hands out a copy of the provider for every request, so the
@@ -46,6 +51,27 @@ abstract class StoreApiProvider extends AbstractScraperProvider
         $this->scrapeOptions = array_intersect_key($options, array_flip($this->storeOptionKeys()));
 
         return $this;
+    }
+
+    /**
+     * Take the cookies of the store of this scrape.
+     *
+     * A store that only answers a session of a buyer, such as a marketplace
+     * that blocks a request without a session, needs the cookies of the store.
+     */
+    public function withCookies(?string $cookies): static
+    {
+        $this->scrapeCookies = trim((string) $cookies);
+
+        return $this;
+    }
+
+    /**
+     * The cookies of the store of this scrape.
+     */
+    public function cookies(): string
+    {
+        return $this->scrapeCookies;
     }
 
     /**
