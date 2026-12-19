@@ -22,10 +22,11 @@ reais (`BRL`) and the `pt_BR` locale:
 | Aeroluz | aeroluz.com.br | Browser (API) | No |
 | Lojas Renner | lojasrenner.com.br | HTTP | No |
 | Shopee BR | shopee.com.br | `shopee` provider | Yes |
-| AliExpress BR | aliexpress.com | Browser (API) | No |
+| AliExpress BR | aliexpress.com | `aliexpress` provider | No |
 
 Five of the stores publish a product API, so their price comes from the API
-instead of the page. Six scraper providers read those APIs:
+instead of the page, and the AliExpress is read from the page its browser
+renders. Six scraper providers read them:
 
 | Provider | Kind | What it reads |
 |---|---|---|
@@ -34,7 +35,7 @@ instead of the page. Six scraper providers read those APIs:
 | `kabum` | Product data | The price with the discount of the coupon of the product. |
 | `shopify` | Product data | The public JSON of the product. |
 | `shopee` | Product data | The product of the API, the cheapest variation of it, the tax of the import and the shipping of the CEP. |
-| `aliexpress` | Product data | The data of the product page, with the price of the product and the tax of the import. |
+| `aliexpress` | Product data | The page the browser renders, with the price of the product, the shipping of the destination and the tax of the import. |
 
 The providers are free, need no key and are served by the store itself, so
 there is nothing to pay for and no third party in the way.
@@ -231,15 +232,35 @@ comes from abroad pays the tax of the import and a product that is sold in
 Brazil does not. The price of the product alone is kept in the
 `product_price` field, and the shipping is in the `shipping` field.
 
-**AliExpress** is read from the page that the browser renders, because the
-page of a product is built by JavaScript: the HTML that arrives without the
-browser has no price in it at all. The price that is followed is the price of
-the product itself and **not** the price of a first order. The store keeps the
-cookie of the destination (`aep_usuc_f`) with the country, the currency and the
-city, so the page answers in reais and for the city of the store. The tax of
-the import and the shipping of the destination are in their own blocks of the
-page, which the site only shows when the cookie of the destination is sent and
-the page is opened by a browser.
+**AliExpress** is read from the page that the browser of the scraper service
+renders, because the page of a product is built by JavaScript: the HTML that
+arrives without the browser has no price in it at all. The price that is
+followed is the total of the item for the destination of the store: the price
+of the product itself (and **not** the price of a first order) plus the tax of
+the import plus the shipping of the destination. A product that is already in
+Brazil pays no tax, and a shipping that the site shows as free is zero. The
+store keeps the cookie of the destination (`aep_usuc_f`) with the country, the
+currency and the city, so the page answers in reais and for the city of the
+store. The price of the product alone is in the `product_price` field, the
+shipping in the `shipping` field and the tax in the `tax` field.
+
+## The cookies of a session
+
+Some stores only answer a session of a buyer: Shopee answers a request without
+a session with the error `90309999`, and the edge of the Netshoes answers a
+browser it does not know with a block page. The **Cookies** field of the store
+holds the cookies of a session of the browser, and the provider and the browser
+of the scraper service send them with the request.
+
+To read them in Firefox, open the page of the product, press **F12**, open the
+**Network** tab, reload the page, right-click the first request and choose
+**Copy > Copy as cURL**. The value of `-H 'Cookie: ...'` of the copied text is
+what goes in the **Cookies** field of the store.
+
+::: warning
+The browser of the image of the project ignores the cookies, the user agent
+and the proxy, so build the image of `docker/scraper` before you rely on them.
+:::
 
 ## Check the selector of a store read from the page
 
@@ -273,7 +294,6 @@ The stores that read the price of the page do it this way:
 | Pichau | `[class*="price_vista-extraSpacePriceVista"]` (the cash price) | The Schema.org data of the page |
 | Glacon | The Schema.org data of the page (the cash price) | `.stock` |
 | Netshoes | `.price-box__saleInCents .saleInCents-value` (the price with Pix) | `.buybox-item` (`productavailable`) |
-| AliExpress | `[class*=price-default--current--]` (the price of the product) | The Schema.org data of the page |
 | Livestore Online | `.js-payment-discount-price-product` (the price with Pix) | The Schema.org data of the page |
 
 > A page of a store shows the price of other products as well, so a selector
