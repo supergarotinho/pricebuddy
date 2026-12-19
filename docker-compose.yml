@@ -45,15 +45,7 @@ services:
             start_period: 1m
 
     scraper:
-        # The image of the project does not read the proxy, the cookie and the
-        # header of the request, so the browser of the image of this folder is
-        # used. Build it with "docker compose build scraper".
-        build:
-            context: ./docker/scraper
-        image: pricebuddy/seleniumbase-scrapper:latest
-        # Chrome needs more than the 64 MB of /dev/shm that Docker gives by
-        # default, and it closes the tab of the browser when it runs out of it.
-        shm_size: 1gb
+        image: jez500/seleniumbase-scrapper:latest
         networks:
             - default
         ports:

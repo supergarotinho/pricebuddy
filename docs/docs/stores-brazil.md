@@ -259,7 +259,7 @@ what goes in the **Cookies** field of the store.
 
 ::: warning
 The browser of the image of the project ignores the cookies, the user agent
-and the proxy, so build the image of `docker/scraper` before you rely on them.
+and the proxy, so use the image of the fork (`supergarotinho/seleniumbase-scrapper`) before you rely on them.
 :::
 
 ## Check the selector of a store read from the page
@@ -342,12 +342,11 @@ through a proxy that an admin configures in the settings.
 The stores that need a browser read their page in the scraper container, and
 the image of the project ignores a proxy, a cookie and an extra header: the
 endpoint parses those parameters and never gives them to the browser. The
-project ships an image of its own in `docker/scraper` that does, so build it
+project uses an image of its own (`supergarotinho/seleniumbase-scrapper`) that does, so use it
 before you rely on a proxy for a store that is read with a browser:
 
-```bash
-docker compose build scraper
-docker compose up -d
+```yaml
+image: supergarotinho/seleniumbase-scrapper:latest
 ```
 
 The proxy of a browser is an HTTP proxy that speaks the `CONNECT` method, the
