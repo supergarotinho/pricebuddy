@@ -154,7 +154,7 @@ return [
             // The edge of the store answers a browser of Linux with "Access
             // Denied", and answers a browser of Windows with the page, so the
             // browser says it is a Windows one. The browser of the image of the
-            // project ignores this option: build the image of docker/scraper.
+            // project ignores this option: use the image of the fork of that image.
             'scraper_service_settings' => "wait-until=domcontentloaded\nsleep=8000\nuser-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
             'missing_price_out_of_stock' => true,
             'test_url' => 'https://www.netshoes.com.br/p/chuteira-campo-mizuno-morelia-classic-unissex-2FU-8377-114',
@@ -816,7 +816,7 @@ return [
             ],
         ],
         'cookies' => 'aep_usuc_f={"site":"glo","c_tp":"BRL","region":"BA","b_locale":"pt_BR","continent":"SA","country":"br","city":"Salvador"}',
-        'notes' => 'A marketplace: the page of the product is built by JavaScript, so the provider reads the page the browser of the scraper service renders, with the cookie of the store, which says that the buyer is in Brazil, in Salvador. The price that is monitored is the total of the item for that destination: the price of the product itself (and not the price of a first order) plus the tax of the import (a product that is already in Brazil pays none) plus the shipping of the destination. The price of the product alone is in the product_price field, the shipping in the shipping field and the tax in the tax field. The browser of the image of the project ignores the cookie: build the image of docker/scraper.',
+        'notes' => 'A marketplace: the page of the product is built by JavaScript, so the provider reads the page the browser of the scraper service renders, with the cookie of the store, which says that the buyer is in Brazil, in Salvador. The price that is monitored is the total of the item for that destination: the price of the product itself (and not the price of a first order) plus the tax of the import (a product that is already in Brazil pays none) plus the shipping of the destination. The price of the product alone is in the product_price field, the shipping in the shipping field and the tax in the tax field. The browser of the image of the project ignores the cookie: use the image of the fork (supergarotinho/seleniumbase-scrapper).',
     ],
 ];
 
