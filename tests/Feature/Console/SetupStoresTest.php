@@ -45,6 +45,25 @@ class SetupStoresTest extends TestCase
         $this->assertSame('BRL', $store->currency);
     }
 
+    public function test_it_updates_the_store_whose_slug_is_not_the_slug_of_the_preset(): void
+    {
+        // The model writes the slug of a store from its name, so the slug of
+        // the preset ("magazineluiza-br") is not the slug the model writes
+        // ("magazine-luiza"). A store that already exists has to be updated
+        // instead of being created again.
+        $store = Store::factory()->createOne([
+            'name' => 'Magazine Luiza',
+            'slug' => 'magazineluiza-br',
+            'domains' => [['domain' => 'magazineluiza.com.br']],
+        ]);
+
+        $this->artisan('buddy:setup-stores', ['country' => 'brazil', '--update' => true])->assertSuccessful();
+        $this->artisan('buddy:setup-stores', ['country' => 'brazil', '--update' => true])->assertSuccessful();
+
+        $this->assertSame(1, Store::query()->where('name', 'Magazine Luiza')->count());
+        $this->assertSame('vtex', $store->fresh()->scraper_service);
+    }
+
     public function test_it_keeps_the_stores_that_already_exist(): void
     {
         $this->artisan('buddy:setup-stores', ['country' => 'brazil'])->assertSuccessful();

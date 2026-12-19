@@ -39,7 +39,7 @@ class CreateStores extends Command implements PromptsForMissingInput
             foreach ($stores as $storeData) {
                 $slug = $storeData['slug'] ?? Str::slug($storeData['name']);
 
-                if ($store = Store::where('slug', $slug)->first()) {
+                if ($store = $this->existingStore($storeData, $slug)) {
                     if ($this->option('update')) {
                         $this->components->task('Updating - '.$storeData['name'], fn () => $store->update($storeData));
                     } else {
@@ -53,6 +53,35 @@ class CreateStores extends Command implements PromptsForMissingInput
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * The store of this preset that already exists, or null.
+     *
+     * The slug of a store is written by the model from its name, so the slug
+     * of the preset is not always the slug of the store: "Magazine Luiza" is
+     * "magazine-luiza" and the preset says "magazineluiza-br". A store is
+     * looked up by the slug of the preset, by the slug of its name, by its name
+     * and by its domains, so a store that already exists is updated instead of
+     * being created again.
+     *
+     * @param  array<string, mixed>  $storeData
+     */
+    protected function existingStore(array $storeData, string $slug): ?Store
+    {
+        $name = (string) $storeData['name'];
+        $domains = collect($storeData['domains'] ?? [])
+            ->pluck('domain')
+            ->filter()
+            ->all();
+
+        return Store::query()
+            ->where('slug', $slug)
+            ->orWhere('slug', Str::slug($name))
+            ->orWhere('name', $name)
+            ->orWhere(fn ($query) => $query->domainFilter($domains))
+            ->oldest('id')
+            ->first();
     }
 
     protected function promptForMissingArgumentsUsing(): array
