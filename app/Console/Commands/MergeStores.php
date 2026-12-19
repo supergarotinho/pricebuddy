@@ -70,36 +70,72 @@ class MergeStores extends Command
     }
 
     /**
-     * The groups of stores that are the same retailer, by their domains.
+     * The groups of stores that are the same retailer.
+     *
+     * Two stores are the same retailer when they share a domain, so the groups
+     * are built from the domains and not from the name: a copy that has only
+     * one of the domains of the store is still a copy of it.
      *
      * @return array<string, Collection<int, Store>>
      */
     protected function groups(): array
     {
+        $stores = Store::query()->orderBy('id')->get();
+
+        // The domains of every store, and the group of each one.
+        $domains = [];
+        $group = [];
+
+        foreach ($stores as $store) {
+            $storeDomains = $this->domains($store);
+            $key = $storeDomains === []
+                ? 'slug:'.(string) preg_replace('/-\d+$/', '', (string) $store->slug)
+                : implode(', ', $storeDomains);
+
+            $group[$store->id] = $key;
+
+            foreach ($storeDomains as $domain) {
+                $domains[$domain][] = $store->id;
+            }
+        }
+
+        // A store that shares a domain with another one is in the group of the
+        // first of them.
+        foreach ($domains as $shared) {
+            $first = (string) reset($shared);
+
+            foreach ($shared as $id) {
+                $group[$id] = $group[$first];
+            }
+        }
+
         $groups = [];
 
-        foreach (Store::query()->orderBy('id')->get() as $store) {
-            $domains = collect($store->domains ?? [])
-                ->pluck('domain')
-                ->filter()
-                ->map(fn (mixed $domain): string => strtolower((string) $domain))
-                ->sort()
-                ->values()
-                ->all();
-
-            // A store without a domain is grouped by the slug of its name, so
-            // the copies the model numbered ("loja", "loja-1") are one group.
-            $key = $domains === []
-                ? 'slug:'.(string) preg_replace('/-d+$/', '', (string) $store->slug)
-                : implode(', ', $domains);
-
-            $groups[$key][] = $store;
+        foreach ($stores as $store) {
+            $groups[$group[$store->id]][] = $store;
         }
 
         return array_filter(
             array_map(fn (array $stores): Collection => collect($stores), $groups),
             fn (Collection $stores): bool => $stores->count() > 1
         );
+    }
+
+    /**
+     * The domains of a store, in lower case and in order.
+     *
+     * @return array<int, string>
+     */
+    protected function domains(Store $store): array
+    {
+        return collect($store->domains ?? [])
+            ->pluck('domain')
+            ->filter()
+            ->map(fn (mixed $domain): string => strtolower(trim((string) $domain)))
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
     }
 
     /**

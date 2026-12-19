@@ -116,6 +116,26 @@ class MergeStoresTest extends TestCase
         $this->assertDatabaseHas('prices', ['url_id' => $kept->id, 'store_id' => $keeper->id, 'price' => 1899.00]);
     }
 
+    public function test_it_merges_a_copy_that_has_only_one_of_the_domains(): void
+    {
+        $keeper = Store::factory()->createOne([
+            'name' => 'Netshoes',
+            'slug' => 'netshoes',
+            'domains' => [['domain' => 'netshoes.com.br'], ['domain' => 'www.netshoes.com.br']],
+        ]);
+
+        $copy = Store::factory()->createOne([
+            'name' => 'Netshoes',
+            'slug' => 'netshoes-br',
+            'domains' => [['domain' => 'www.netshoes.com.br']],
+        ]);
+
+        $this->artisan('buddy:stores-merge', ['--force' => true])->assertSuccessful();
+
+        $this->assertDatabaseMissing('stores', ['id' => $copy->id]);
+        $this->assertDatabaseHas('stores', ['id' => $keeper->id]);
+    }
+
     public function test_the_store_of_the_keep_option_stays(): void
     {
         [$keeper, $copy] = $this->duplicates();
