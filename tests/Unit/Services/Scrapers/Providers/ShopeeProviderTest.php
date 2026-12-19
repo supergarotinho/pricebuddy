@@ -58,6 +58,53 @@ class ShopeeProviderTest extends TestCase
         ], $overrides);
     }
 
+    public function test_the_cookies_of_the_store_are_sent_with_the_request(): void
+    {
+        Http::fake(function (Request $request) {
+            if (str_contains($request->url(), '/api/article')) {
+                return Http::response(['cookies' => 'SPC_F=do-navegador']);
+            }
+
+            if (str_contains($request->url(), '/api/v4/logistics/calculate')) {
+                return Http::response(['data' => ['cost' => 0, 'description' => 'Frete grátis', 'estimated_days' => 3]]);
+            }
+
+            $this->assertSame('SPC_F=da-loja', $request->header('Cookie')[0] ?? '');
+
+            return Http::response(['data' => ['item' => $this->item()]]);
+        });
+
+        $provider = new ShopeeProvider;
+        $provider->withCookies('SPC_F=da-loja');
+
+        $product = $provider->fetchProduct(self::URL);
+
+        $this->assertNotNull($product);
+        $this->assertSame(35.9, $product['price']);
+    }
+
+    public function test_the_cookies_of_the_session_of_the_browser_are_used(): void
+    {
+        Http::fake(function (Request $request) {
+            if (str_contains($request->url(), '/api/article')) {
+                return Http::response(['cookies' => 'SPC_F=do-navegador']);
+            }
+
+            if (str_contains($request->url(), '/api/v4/logistics/calculate')) {
+                return Http::response(['data' => ['cost' => 0, 'description' => 'Frete grátis', 'estimated_days' => 3]]);
+            }
+
+            $this->assertSame('SPC_F=do-navegador', $request->header('Cookie')[0] ?? '');
+
+            return Http::response(['data' => ['item' => $this->item()]]);
+        });
+
+        $product = (new ShopeeProvider)->fetchProduct(self::URL);
+
+        $this->assertNotNull($product);
+        $this->assertSame(35.9, $product['price']);
+    }
+
     /**
      * The shipping of the CEP, with the cost in cents.
      *

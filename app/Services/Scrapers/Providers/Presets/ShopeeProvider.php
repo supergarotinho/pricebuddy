@@ -2,6 +2,7 @@
 
 namespace App\Services\Scrapers\Providers\Presets;
 
+use App\Services\Scrapers\PublicUrlGuard;
 use App\Services\Scrapers\Providers\StoreApiProvider;
 use Illuminate\Support\Facades\Http;
 
@@ -21,6 +22,11 @@ class ShopeeProvider extends StoreApiProvider
      * The API of Shopee, on the same domain as the store.
      */
     protected const string API = 'https://shopee.com.br';
+
+    /**
+     * The cookies of the session of the browser of this scrape.
+     */
+    protected ?string $sessionCookies = null;
 
     public function typeKey(): string
     {
@@ -77,6 +83,10 @@ class ShopeeProvider extends StoreApiProvider
         if ($ids['item_id'] === null) {
             return null;
         }
+
+        // Shopee answers a request without the session of a buyer with the
+        // error 90309999, so the session of the browser is read first.
+        $this->sessionCookies = $this->sessionCookies($url);
 
         $data = $this->get('/api/v4/pdp/get_pc?item_id='.$ids['item_id'].'&shop_id='.$ids['shop_id'].'&tz_offset_in_minutes=0&detail_level=0');
 
@@ -339,6 +349,42 @@ class ShopeeProvider extends StoreApiProvider
     }
 
     /**
+     * The cookies of a session of the browser.
+     *
+     * Shopee answers a request without the session of a buyer with the error
+     * 90309999. The browser of the scraper service is the one that can get a
+     * session, and the endpoint of the browser gives back the cookies of it.
+     * The cookies of the store win over them.
+     */
+    protected function sessionCookies(string $url): ?string
+    {
+        if ($this->cookies() !== '') {
+            return $this->cookies();
+        }
+
+        try {
+            resolve(PublicUrlGuard::class)->assertPublic($url);
+
+            $response = Http::acceptJson()
+                ->timeout(120)
+                ->get(rtrim((string) config('price_buddy.scraper_api_url', 'http://scraper:3000'), '/').'/api/article', [
+                    'url' => $url,
+                    'wait-until' => 'domcontentloaded',
+                    'sleep' => 5000,
+                    'headless' => 'false',
+                ]);
+
+            $cookies = data_get($response->json(), 'cookies');
+
+            return is_string($cookies) && $cookies !== '' ? $cookies : null;
+        } catch (\Throwable $e) {
+            logger()->warning('Shopee session request failed', ['url' => $url, 'error' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /**
      * A GET on the API of Shopee, or null when it fails.
      *
      * @return array<string, mixed>|null
@@ -353,9 +399,12 @@ class ShopeeProvider extends StoreApiProvider
             ];
 
             // Shopee only answers a request that carries the session of a
-            // buyer, so the cookies of the store are sent with the request.
-            if ($this->cookies() !== '') {
-                $headers['Cookie'] = $this->cookies();
+            // buyer, so the cookies of the store, or the ones of the session
+            // of the browser, are sent with the request.
+            $cookies = $this->sessionCookies ?? $this->cookies();
+
+            if ($cookies !== '') {
+                $headers['Cookie'] = $cookies;
             }
 
             $response = Http::acceptJson()
